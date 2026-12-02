@@ -125,7 +125,7 @@ import {
 import { upgradeWeeklyRoutines } from "@/lib/weekly-routines";
 import { addMondayGoals } from "@/lib/monday-goals";
 import { WeeklyRoutineModal } from "./weekly-routine";
-import { LoadingScreen } from "./loading-screen";
+import { StartupTransition } from "./loading-screen";
 import { bookingConstraints, replanAfterBookings } from "@/lib/auto-planning";
 import { EditorialSidebar, CategoryFilter } from "./riso";
 import { PlannerMasthead, WorkspaceTools, BackCoverInfo } from "./punk";
@@ -670,67 +670,83 @@ export function Workspace({
       { undoLabel: "passstatus" },
     );
   }
+  function goHome() {
+    changeWeek(monday(today()));
+    setCalendarMode("week");
+    setDaySelection(null);
+    setWeekendOpen(false);
+    window.history.replaceState(window.history.state, "", appPath("/"));
+    navigate("planner");
+  }
   if (configured && authReady && !user)
     return (
-      <main className="cloud-gate">
-        {authError && <p role="alert">{authError}</p>}
-        <Account
-          data={null}
-          user={null}
-          state={cloud}
-          onSync={retry}
-          onLogout={logout}
-          onClose={() => {}}
-          embedded
-        />
-      </main>
+      <StartupTransition>
+        <main className="cloud-gate">
+          {authError && <p role="alert">{authError}</p>}
+          <Account
+            data={null}
+            user={null}
+            state={cloud}
+            onSync={retry}
+            onLogout={logout}
+            onClose={() => {}}
+            embedded
+          />
+        </main>
+      </StartupTransition>
     );
   if (configured && cloud.phase === "migration" && data)
     return (
-      <main className="cloud-gate">
-        <section className="cloud-auth">
-          <h1>Flytta planen till molnet</h1>
-          {notice && <p role="alert">{notice}</p>}
-          <p>
-            Ingen molnplan finns på det här kontot. På den här enheten finns en
-            lokal plan med {Object.keys(data.weeks).length} sparade veckor. Välj
-            om den ska flyttas till kontot.
-          </p>
-          <button
-            className="button primary"
-            onClick={() => chooseInitial(true)}
-          >
-            Flytta min lokala plan till molnet
-          </button>
-          <button
-            className="button secondary"
-            onClick={() => downloadData(data)}
-          >
-            Exportera den lokala planen
-          </button>
-          <button className="text-button" onClick={() => chooseInitial(false)}>
-            Skapa en ny molnplan
-          </button>
-          <button
-            className="text-button"
-            onClick={() => {
-              void logout().catch((error) =>
-                notify(
-                  error instanceof Error
-                    ? error.message
-                    : "Utloggningen misslyckades.",
-                ),
-              );
-            }}
-          >
-            Logga ut
-          </button>
-        </section>
-      </main>
+      <StartupTransition>
+        <main className="cloud-gate">
+          <section className="cloud-auth">
+            <h1>Flytta planen till molnet</h1>
+            {notice && <p role="alert">{notice}</p>}
+            <p>
+              Ingen molnplan finns på det här kontot. På den här enheten finns
+              en lokal plan med {Object.keys(data.weeks).length} sparade veckor.
+              Välj om den ska flyttas till kontot.
+            </p>
+            <button
+              className="button primary"
+              onClick={() => chooseInitial(true)}
+            >
+              Flytta min lokala plan till molnet
+            </button>
+            <button
+              className="button secondary"
+              onClick={() => downloadData(data)}
+            >
+              Exportera den lokala planen
+            </button>
+            <button
+              className="text-button"
+              onClick={() => chooseInitial(false)}
+            >
+              Skapa en ny molnplan
+            </button>
+            <button
+              className="text-button"
+              onClick={() => {
+                void logout().catch((error) =>
+                  notify(
+                    error instanceof Error
+                      ? error.message
+                      : "Utloggningen misslyckades.",
+                  ),
+                );
+              }}
+            >
+              Logga ut
+            </button>
+          </section>
+        </main>
+      </StartupTransition>
     );
   if (!data || (configured && (cloud.phase === "loading" || !authReady)))
     return (
-      <LoadingScreen
+      <StartupTransition
+        loading
         failed={Boolean(configured && cloud.error)}
         message={
           configured && cloud.error
@@ -739,24 +755,26 @@ export function Workspace({
               ? "Hämtar molnplanen…"
               : "Laddar veckoplanen…"
         }
-      >
-        {configured && cloud.error && (
-          <div className="stack">
-            <p role="alert">{cloud.error}</p>
-            <button className="button primary" onClick={retry}>
-              Försök igen
-            </button>
-            <button
-              className="text-button"
-              onClick={() => {
-                void supabase!.auth.signOut();
-              }}
-            >
-              Logga ut
-            </button>
-          </div>
-        )}
-      </LoadingScreen>
+        recovery={
+          configured &&
+          cloud.error && (
+            <div className="stack">
+              <p role="alert">{cloud.error}</p>
+              <button className="button primary" onClick={retry}>
+                Försök igen
+              </button>
+              <button
+                className="text-button"
+                onClick={() => {
+                  void supabase!.auth.signOut();
+                }}
+              >
+                Logga ut
+              </button>
+            </div>
+          )
+        }
+      />
     );
   const plan =
       data.weeks[week] ??
@@ -1586,7 +1604,7 @@ export function Workspace({
       />
     </div>
   );
-  return (
+  const workspace = (
     <div
       className="app-shell mockup-workspace"
       data-view={view}
@@ -1599,21 +1617,13 @@ export function Workspace({
       {mobile ? (
         <StudioHeader
           week={week}
-          onHome={() => {
-            changeWeek(monday(today()));
-            setCalendarMode("week");
-            navigate("planner");
-          }}
+          onHome={goHome}
           onSettings={() => navigate("settings")}
           onAccount={() => setAccount(true)}
         />
       ) : (
         <PlannerMasthead
-          onHome={() => {
-            changeWeek(monday(today()));
-            setDaySelection(null);
-            navigate("planner");
-          }}
+          onHome={goHome}
           dayFocus={
             (mobile || calendarMode === "day") && isCalendar
               ? dayFocus
@@ -2990,4 +3000,5 @@ export function Workspace({
       )}
     </div>
   );
+  return <StartupTransition>{workspace}</StartupTransition>;
 }

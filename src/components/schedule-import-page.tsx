@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useState } from "react";
 import { Account } from "./account";
-import { LoadingScreen } from "./loading-screen";
+import { StartupTransition } from "./loading-screen";
 import { ScheduleImport } from "./schedule-import";
 import { StorageStatus } from "./storage-status";
 import { appPath } from "@/lib/app-path";
@@ -42,69 +42,75 @@ export function ScheduleImportPage() {
   };
   if (configured && authReady && !user)
     return (
-      <main className="cloud-gate">
-        {authError && <p role="alert">{authError}</p>}
-        <Account
-          data={null}
-          user={null}
-          state={cloud}
-          onSync={store.retry}
-          onLogout={store.logout}
-          onClose={close}
-          embedded
-        />
-      </main>
+      <StartupTransition>
+        <main className="cloud-gate">
+          {authError && <p role="alert">{authError}</p>}
+          <Account
+            data={null}
+            user={null}
+            state={cloud}
+            onSync={store.retry}
+            onLogout={store.logout}
+            onClose={close}
+            embedded
+          />
+        </main>
+      </StartupTransition>
     );
   if (!data || (configured && (!authReady || cloud.phase === "loading")))
     return (
-      <LoadingScreen
+      <StartupTransition
+        loading
         message={
           cloud.error ? "Planen kunde inte hämtas." : "Öppnar schemaimporten…"
         }
         failed={Boolean(cloud.error)}
-      >
-        {cloud.error && (
-          <>
-            <p role="alert">{cloud.error}</p>
-            <button
-              className="button primary"
-              onClick={() => {
-                void store.retry();
-              }}
-            >
-              Försök igen
-            </button>
-          </>
-        )}
-      </LoadingScreen>
+        recovery={
+          cloud.error && (
+            <>
+              <p role="alert">{cloud.error}</p>
+              <button
+                className="button primary"
+                onClick={() => {
+                  void store.retry();
+                }}
+              >
+                Försök igen
+              </button>
+            </>
+          )
+        }
+      />
     );
   if (configured && cloud.phase === "migration")
     return (
-      <main className="cloud-gate">
-        <section className="cloud-auth stack">
-          <h1>Välj plan för schemaimporten</h1>
-          <p>
-            På enheten finns en lokal plan. Välj om den ska användas i ditt
-            konto innan du importerar ett schema.
-          </p>
-          <button
-            className="button primary"
-            onClick={() => {
-              void store.chooseInitial(true);
-            }}
-          >
-            Använd min lokala plan
-          </button>
-          <button
-            className="button secondary"
-            onClick={() => {
-              void store.chooseInitial(false);
-            }}
-          >
-            Skapa en ny molnplan
-          </button>
-        </section>
-      </main>
+      <StartupTransition>
+        <main className="cloud-gate">
+          <section className="cloud-auth stack">
+            <h1>Välj plan för schemaimporten</h1>
+            <p>
+              På enheten finns en lokal plan. Välj om den ska användas i ditt
+              konto innan du importerar ett schema.
+            </p>
+            <button
+              className="button primary"
+              onClick={() => {
+                void store.chooseInitial(true);
+              }}
+            >
+              Använd min lokala plan
+            </button>
+            <button
+              className="button secondary"
+              onClick={() => {
+                void store.chooseInitial(false);
+              }}
+            >
+              Skapa en ny molnplan
+            </button>
+          </section>
+        </main>
+      </StartupTransition>
     );
   const apply = (preview: ScheduleImportPreview) => {
     if (
@@ -131,7 +137,7 @@ export function ScheduleImportPage() {
     setWeek(preview.changes[0].week);
     return undefined;
   };
-  return (
+  const content = (
     <main className="cloud-gate">
       <section className="cloud-auth stack">
         <h1>Importera veckoschema</h1>
@@ -181,4 +187,5 @@ export function ScheduleImportPage() {
       )}
     </main>
   );
+  return <StartupTransition>{content}</StartupTransition>;
 }
