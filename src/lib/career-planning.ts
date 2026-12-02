@@ -440,6 +440,8 @@ export function validateCareerData(d: AppData) {
       !date(a.deadline) ||
       !date(a.followUpDate) ||
       !text(a.nextAction) ||
+      (a.applicationType !== undefined &&
+        !["advertised", "spontaneous"].includes(a.applicationType)) ||
       (a.appliedOn !== undefined && !date(a.appliedOn)) ||
       (a.location !== undefined && !text(a.location, 200)) ||
       (a.nextActionReason !== undefined && !text(a.nextActionReason)) ||

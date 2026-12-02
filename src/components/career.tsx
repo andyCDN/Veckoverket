@@ -87,6 +87,8 @@ import {
 } from "@/lib/job-search-sessions";
 import { removeJobApplication, restoreDismissedJobs } from "@/lib/job-removal";
 import { JobCapture } from "./job-capture";
+import { SpontaneousApplicationForm } from "./spontaneous-application";
+import { registerSpontaneousApplication } from "@/lib/spontaneous-applications";
 import { ApplicationSent } from "./application-sent";
 import { useJobNavigation } from "@/lib/use-job-navigation";
 import {
@@ -171,6 +173,7 @@ export function CareerView({
   const [cvProfileOpen, setCvProfileOpen] = useState(false);
   const pickWeek = navigation.pickWeek ?? week;
   const [addJobOpen, setAddJobOpen] = useState(false);
+  const [spontaneousOpen, setSpontaneousOpen] = useState(false);
   const [captureSeed, setCaptureSeed] = useState<JobApplication>();
   const [sessionEditing, setSessionEditing] = useState<string | null>(null);
   const [sessionTarget, setSessionTarget] = useState<JobSessionRef | undefined>(
@@ -215,6 +218,7 @@ export function CareerView({
     detailId ||
     sessionEditing ||
     addJobOpen ||
+    spontaneousOpen ||
     sentId ||
     cvId ||
     messageOpen ||
@@ -395,6 +399,11 @@ export function CareerView({
         <h2>
           {a.role} · {a.organization}
         </h2>
+        {a.applicationType === "spontaneous" && (
+          <p className="help">
+            Spontanansökan{a.appliedOn ? ` · skickad ${a.appliedOn}` : ""}
+          </p>
+        )}
         <div className="application-status">
           <span>{statuses[a.status]}</span>
           {!step && (
@@ -945,6 +954,7 @@ export function CareerView({
           onChange={onChange}
           onEditing={setReportEditing}
           onApplication={setDetailId}
+          onSpontaneous={() => setSpontaneousOpen(true)}
         />
       )}
       {section === "jobs" && tab === "watch" && (
@@ -1038,6 +1048,7 @@ export function CareerView({
           </section>
         ) : (
           <JobList
+            onSpontaneous={() => setSpontaneousOpen(true)}
             week={pickWeek}
             onWeek={(pickWeek) => updateNavigation({ pickWeek })}
             onTogglePick={togglePick}
@@ -1225,6 +1236,33 @@ export function CareerView({
           </button>
         </section>
       </details>
+      {spontaneousOpen && (
+        <SpontaneousApplicationForm
+          onClose={() => setSpontaneousOpen(false)}
+          onSave={(value) => {
+            try {
+              const next = registerSpontaneousApplication(data, value);
+              const added = next.applications!.at(-1)!;
+              onChange(next, data);
+              setSpontaneousOpen(false);
+              if (tab === "report")
+                updateNavigation({ reportMonth: added.appliedOn!.slice(0, 7) });
+              else {
+                setJobLane("waiting");
+                setDetailId(added.id);
+              }
+              setMessage(
+                "Spontanansökan är registrerad som skickad och finns i rapportunderlaget.",
+              );
+              return undefined;
+            } catch (error) {
+              return error instanceof Error
+                ? error.message
+                : "Spontanansökan kunde inte sparas.";
+            }
+          }}
+        />
+      )}
       {addJobOpen && (
         <JobCapture
           key={captureSeed?.id ?? "manual"}
