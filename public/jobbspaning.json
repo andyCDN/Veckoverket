@@ -1,6 +1,14 @@
 {
-  "updatedAt": "2026-12-02T02:32:30.854Z",
+  "updatedAt": "2026-12-02T08:03:09+01:00",
   "jobs": [
+    {
+      "role": "Utredare med inriktning demokrati och civilsamhälle",
+      "organization": "Unionen",
+      "url": "https://jobb.unionen.se/jobs/861-utredare-med-inriktning-demokrati-och-civilsam",
+      "location": "Stockholm",
+      "deadline": "2026-12-20",
+      "summary": "Utveckla politiska förslag, analysera civilsamhällets villkor, arbeta med remisser och opinionsbildning samt bevaka socialförsäkringar. Tillsvidare, heltid."
+    },
     {
       "role": "Näringspolitisk chef",
       "organization": "Fastighetsägarna Stockholm",
@@ -40,14 +48,6 @@
       "location": "Stockholm",
       "deadline": "2026-12-07",
       "summary": "Politiskt påverkansarbete för synskadades rättigheter. Deltid."
-    },
-    {
-      "role": "Sakkunnig inom intressepolitik",
-      "organization": "Svenska Epilepsiförbundet",
-      "url": "https://www.epilepsi.se/var-med-och-flytta-fragor-om-epilepsi-hogre-upp-pa-dagordningen/",
-      "location": "Sundbyberg",
-      "deadline": "2026-12-01",
-      "summary": "Utveckla förbundets intressepolitiska arbete och opinionsbildning."
     },
     {
       "role": "Projektledare affärsutveckling",
