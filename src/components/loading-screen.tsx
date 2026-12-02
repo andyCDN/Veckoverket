@@ -26,7 +26,7 @@ export function StartupTransition({
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    const timeout = setTimeout(() => setVisible(false), reduced ? 0 : 500);
+    const timeout = setTimeout(() => setVisible(false), reduced ? 0 : 1600);
     return () => clearTimeout(timeout);
   }, [loading]);
   return (

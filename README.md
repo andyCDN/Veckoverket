@@ -58,7 +58,7 @@ Utan ett konfigurerat molnprojekt sparas planen på den här enheten. Med Supaba
 ## Det som fungerar
 
 - Loggan återgår till startsidans aktuella veckoöversikt på mobil och dator, även från dagläge eller en gammal veckolänk. Inloggning och sparad plan behålls.
-- Startskärmen tonar bort över den färdiga sidan på 450 ms och tas sedan bort helt. Minskad rörelse stänger av övergången; hämtningsfel behåller sina återställningsknappar tills planen kan visas.
+- Startskärmen tonar bort mjukt över den färdiga sidan på 1,5 sekunder och tas sedan bort helt. Minskad rörelse stänger av övergången; hämtningsfel behåller sina återställningsknappar tills planen kan visas.
 - Svensk kalender med måndag som veckostart. Telefonen visar dagens aktiviteter i en dagsagenda med stora tryckytor och dagbyte; surfplattan och datorn visar veckoschema. Separata vyer för översikt, planerare, mål, inställningar och reflektion.
 - Varje kalenderhändelse har en kryssruta för Genomförd. Markeringen kan återställas och sparas med planen; genomförd tid visas i veckoreflektionen.
 - Måndagar innehåller 15 min veckostart och fredagar 30 min veckoavstämning med sparade övningar, uppföljning av veckomål och nästa veckas plan. Klicka på passet för att öppna övningen. [Beskrivning på engelska](docs/weekly-routines.md).

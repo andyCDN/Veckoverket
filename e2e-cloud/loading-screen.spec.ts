@@ -103,6 +103,7 @@ test("splashscreenen tonar över den färdiga planen och lämnar inga klickblock
       )!;
       const samples: {
         opacity: number;
+        elapsed: number;
         ready: boolean;
         inert: boolean;
         pointerEvents: string;
@@ -112,11 +113,13 @@ test("splashscreenen tonar över den färdiga planen och lämnar inga klickblock
       const observer = new MutationObserver(() => {
         if (screen.dataset.startupState !== "leaving") return;
         observer.disconnect();
+        const startedAt = performance.now();
         const sample = () => {
           if (!screen.isConnected) return;
           const css = getComputedStyle(screen);
           samples.push({
             opacity: Number(css.opacity),
+            elapsed: performance.now() - startedAt,
             ready: Boolean(document.querySelector('[data-view="planner"]')),
             inert: screen.inert,
             pointerEvents: css.pointerEvents,
@@ -137,6 +140,7 @@ test("splashscreenen tonar över den färdiga planen och lämnar inga klickblock
       () => (window as any).__startupSamples,
     )) as {
       opacity: number;
+      elapsed: number;
       ready: boolean;
       inert: boolean;
       pointerEvents: string;
@@ -146,6 +150,7 @@ test("splashscreenen tonar över den färdiga planen och lämnar inga klickblock
       samples.some((sample) => sample.opacity > 0 && sample.opacity < 1),
       JSON.stringify(samples),
     ).toBe(true);
+    expect(samples.at(-1)!.elapsed).toBeGreaterThanOrEqual(1000);
     expect(
       samples.every(
         (sample) =>
