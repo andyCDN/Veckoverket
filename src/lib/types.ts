@@ -188,6 +188,8 @@ export type ApplicationInterview = {
 export type JobApplication = {
   id: string;
   organization: string;
+  appliedOn?: string;
+  location?: string;
   contactIds?: string[];
   history?: ApplicationHistoryEntry[];
   advertisement?: {
@@ -305,6 +307,7 @@ export type JobCvProfile = {
   checks: JobCvCheck[];
 };
 export type JobSearchData = {
+  activityReportChoices?: Record<string, boolean>;
   weeklyPicks?: Record<string, string[]>;
   decisions?: JobWatchDecision[];
   cvProfile?: JobCvProfile;

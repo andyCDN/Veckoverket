@@ -101,6 +101,7 @@ import {
   saveJobCvProfile,
 } from "@/lib/job-cv-match";
 import { JobCvProfileEditor } from "./job-cv-profile";
+import { ActivityReportView } from "./activity-report";
 import {
   JobRequirements,
   type JobRequirementCheckHandler,
@@ -189,6 +190,7 @@ export function CareerView({
     interviewId: string;
   } | null>(null);
   const [historyId, setHistoryId] = useState<string | null>(null);
+  const [reportEditing, setReportEditing] = useState(false);
   const tab = navigation.tab;
   const setTab = (tab: string) => updateNavigation({ tab });
   const [focusActionId, setFocusActionId] = useState(initialActionId);
@@ -227,7 +229,8 @@ export function CareerView({
     materialsId ||
     cvProfileOpen ||
     interviewBookingId ||
-    interviewNotes,
+    interviewNotes ||
+    reportEditing,
   );
   useLayoutEffect(() => {
     onEditing(editing);
@@ -848,11 +851,15 @@ export function CareerView({
       <p>
         {section === "network"
           ? "Hantera kontakter och samtal här. Uppgifter och bevakningar följer med till Nästa steg i veckovyn."
-          : "Hantera ansökningar här. Uppgifter och bevakningar följer med till Nästa steg i veckovyn."}
+          : tab === "report"
+            ? "Sammanställ månadens underlag till Arbetsförmedlingen."
+            : "Hantera ansökningar här. Uppgifter och bevakningar följer med till Nästa steg i veckovyn."}
       </p>
-      <button className="text-button career-week-link" onClick={onWeek}>
-        Till veckans arbete →
-      </button>
+      {tab !== "report" && (
+        <button className="text-button career-week-link" onClick={onWeek}>
+          Till veckans arbete →
+        </button>
+      )}
       {section === "network" && (
         <div
           className="career-tabs"
@@ -893,7 +900,23 @@ export function CareerView({
           >
             Jobbspaning
           </button>
+          <button
+            className="button secondary"
+            aria-pressed={tab === "report"}
+            onClick={() => setTab("report")}
+          >
+            Rapportunderlag
+          </button>
         </div>
+      )}
+      {section === "jobs" && tab === "report" && (
+        <ActivityReportView
+          data={data}
+          month={navigation.reportMonth}
+          onMonth={(reportMonth) => updateNavigation({ reportMonth })}
+          onChange={onChange}
+          onEditing={setReportEditing}
+        />
       )}
       {section === "jobs" && tab === "watch" && (
         <JobWatch

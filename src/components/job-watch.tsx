@@ -564,6 +564,7 @@ export function JobWatch({
                   id: uid(),
                   role: j.role,
                   organization: j.organization,
+                  location: j.location.slice(0, 200),
                   status: "draft",
                   deadline: j.deadline,
                   nextAction: "Förbered ansökan",
