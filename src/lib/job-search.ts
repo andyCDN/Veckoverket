@@ -165,6 +165,22 @@ export function validateJobSearchData(
   const text = (v: unknown, max: number) =>
     typeof v === "string" && v.length > 0 && v.length <= max;
   const url = (v: unknown) => text(v, 2048) && !!jobUrlKey(v as string);
+  if (data.activityReportChoices !== undefined) {
+    const choices = data.activityReportChoices;
+    if (
+      !choices ||
+      typeof choices !== "object" ||
+      Array.isArray(choices) ||
+      Object.keys(choices).length > 10000 ||
+      Object.entries(choices).some(
+        ([key, included]) =>
+          key.length > 512 ||
+          !/^(?:job|interview|contact|activity|action):[^\r\n]+$/u.test(key) ||
+          typeof included !== "boolean",
+      )
+    )
+      fail();
+  }
   if (data.weeklyPicks !== undefined) {
     if (
       !data.weeklyPicks ||

@@ -19,6 +19,7 @@ type JobNavigation = {
   scrolls: Record<string, number>;
   pickWeek?: string;
   watchAll?: boolean;
+  reportMonth?: string;
 };
 const viewKey = (s: JobNavigation) =>
   s.tab === "applications" && s.detailId ? `job:${s.detailId}` : s.tab;
@@ -31,7 +32,7 @@ export function readJobNavigation(raw: string | null): JobNavigation | null {
     const s = JSON.parse(raw ?? "null");
     if (
       !s ||
-      !["applications", "watch", "deadlines"].includes(s.tab) ||
+      !["applications", "watch", "report", "deadlines"].includes(s.tab) ||
       !["todo", "waiting", "closed"].includes(s.lane) ||
       typeof s.query !== "string" ||
       s.query.length > 300 ||
@@ -42,6 +43,10 @@ export function readJobNavigation(raw: string | null): JobNavigation | null {
           !isLocalDate(s.pickWeek) ||
           monday(s.pickWeek) !== s.pickWeek)) ||
       (s.watchAll !== undefined && typeof s.watchAll !== "boolean") ||
+      (s.reportMonth !== undefined &&
+        (typeof s.reportMonth !== "string" ||
+          !/^\d{4}-\d{2}$/u.test(s.reportMonth) ||
+          !isLocalDate(`${s.reportMonth}-01`))) ||
       !s.scrolls ||
       typeof s.scrolls !== "object" ||
       Array.isArray(s.scrolls) ||
