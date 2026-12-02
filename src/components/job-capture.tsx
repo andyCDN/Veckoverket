@@ -21,6 +21,7 @@ export function JobCapture({
   initialJob,
   onMerge,
   onOpenExisting,
+  onSpontaneous,
 }: {
   applications: JobApplication[];
   onSave: (application: JobApplication) => string | undefined;
@@ -28,6 +29,7 @@ export function JobCapture({
   initialJob?: JobApplication;
   onMerge?: (id: string, application: JobApplication) => string | undefined;
   onOpenExisting?: (id: string) => void;
+  onSpontaneous: () => void;
 }) {
   const [source, setSource] = useState(initialJob?.advertisement?.url ?? "");
   const [draft, setDraft] = useState<JobApplication | null>(null);
@@ -124,11 +126,38 @@ export function JobCapture({
   return (
     <Modal
       title="Lägg till jobb"
-      description="Börja med annonsen. Granska uppgifterna innan du sparar."
+      description={
+        initialJob
+          ? "Börja med annonsen. Granska uppgifterna innan du sparar."
+          : "Välj jobb från en annons eller en redan skickad spontanansökan. Granska uppgifterna innan du sparar."
+      }
       onClose={onClose}
     >
       {!draft ? (
         <div className="stack">
+          {!initialJob && (
+            <div
+              className="career-actions"
+              role="group"
+              aria-label="Typ av ansökan"
+            >
+              <button
+                type="button"
+                className="button primary"
+                aria-pressed="true"
+              >
+                Jobb från annons
+              </button>
+              <button
+                type="button"
+                className="button secondary"
+                onClick={onSpontaneous}
+                disabled={busy}
+              >
+                Spontanansökan
+              </button>
+            </div>
+          )}
           <label>
             Länk eller annonstext
             <textarea

@@ -40,6 +40,58 @@ async function fill(page: Page, date: string) {
 }
 
 for (const width of [1440, 390]) {
+  test(`spontanansökan kan väljas från den vanliga Lägg till jobb-knappen ${width}`, async ({
+    page,
+  }) => {
+    const { data, f, externalReads } = await setup(page, width);
+    await page
+      .getByRole("button", { name: "Lägg till jobb", exact: true })
+      .click();
+    const capture = page.getByRole("dialog", {
+      name: "Lägg till jobb",
+      exact: true,
+    });
+    const choices = capture.getByRole("group", {
+      name: "Typ av ansökan",
+      exact: true,
+    });
+    await expect(
+      choices.getByRole("button", { name: "Jobb från annons", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      choices.getByRole("button", { name: "Spontanansökan", exact: true }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: `test-results/spontaneous-entry-${width}.png`,
+    });
+    await choices
+      .getByRole("button", { name: "Spontanansökan", exact: true })
+      .click();
+    await expect(capture).toHaveCount(0);
+    await expect(form(page)).toBeVisible();
+    expect(f.writes).toHaveLength(0);
+    await fill(page, "2026-11-18");
+    await form(page)
+      .getByRole("button", { name: "Spara spontanansökan", exact: true })
+      .click();
+    await expect(form(page)).toHaveCount(0);
+    await page
+      .getByRole("button", { name: "Rapportunderlag", exact: true })
+      .click();
+    await expect(
+      report(page).getByRole("article", {
+        name: "2026-11-18 · Verksamhetsutvecklare · Nya Föreningen",
+        exact: true,
+      }),
+    ).toContainText("Spontanansökan");
+    await expect
+      .poll(() => f.documents.get(userA)!.data.applications!.length)
+      .toBe(data.applications!.length + 1);
+    expect(f.documents.get(userA)!.data.weeks).toEqual(data.weeks);
+    expect(externalReads()).toBe(0);
+    expect(f.errors).toEqual([]);
+  });
+
   test(`spontanansökan registreras utan annons och följer med till månadsrapport och export ${width}`, async ({
     page,
   }) => {

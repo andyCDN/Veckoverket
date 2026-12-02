@@ -1268,6 +1268,11 @@ export function CareerView({
           key={captureSeed?.id ?? "manual"}
           initialJob={captureSeed}
           applications={applications}
+          onSpontaneous={() => {
+            setAddJobOpen(false);
+            setCaptureSeed(undefined);
+            setSpontaneousOpen(true);
+          }}
           onClose={() => {
             setAddJobOpen(false);
             setCaptureSeed(undefined);
