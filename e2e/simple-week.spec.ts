@@ -7,6 +7,8 @@ for (const width of [1440, 390])
     await page.setViewportSize({ width, height: 1000 });
     await page.clock.install({ time: new Date("2026-11-09T07:00:00Z") });
     const data = createData();
+    data.personalScheduleVersion = 2;
+    data.settings.weekTemplate = "off";
     data.settings.autoPlanning = false;
     data.settings.buffer = 0;
     data.goals = [];
@@ -108,10 +110,24 @@ for (const width of [1440, 390])
       .click();
     await expect(next).toHaveCount(0);
     await navigateTo(page, "Jobb");
-    await expect(page.locator(".career-cards")).toContainText(
-      "Bokat i kalendern",
-    );
-    await page.getByRole("button", { name: "Till veckans arbete →" }).click();
+    await expect(
+      page.getByRole("region", { name: "Jobblista", exact: true }),
+    ).toContainText("Skicka arbetsprov");
+    expect(
+      await page.evaluate(() => {
+        const saved = JSON.parse(
+          localStorage.getItem("veckoverket.workspace.v1")!,
+        );
+        return saved.weeks["2026-11-09"].activities.find(
+          (activity: { title: string }) =>
+            activity.title === "Skicka arbetsprov",
+        );
+      }),
+    ).toMatchObject({ applicationId: "a", date: "2026-11-09", start: 660 });
+    await page.getByText("Fler verktyg", { exact: true }).click();
+    await page
+      .getByRole("button", { name: "Till veckans arbete →", exact: true })
+      .click();
     await openToday(page);
     const entries = page.locator(".calendar-entry");
     await entries
@@ -139,8 +155,23 @@ for (const width of [1440, 390])
     await expect(next).toContainText("Skicka arbetsprov");
     await expect(next.getByRole("button", { name: "Följ upp" })).toBeVisible();
     await navigateTo(page, "Jobb");
-    await expect(page.locator(".career-cards")).toContainText("Kim");
-    await page.getByRole("button", { name: "Till veckans arbete →" }).click();
+    await page.getByRole("button", { name: /^Att göra/ }).click();
+    await page
+      .getByRole("region", { name: "Jobblista", exact: true })
+      .getByRole("button", { name: "Utredare", exact: true })
+      .click();
+    const application = page.getByRole("region", {
+      name: "Ansökans detaljer",
+      exact: true,
+    });
+    await expect(application).toContainText("Kim");
+    await expect(
+      application.getByRole("button", { name: "Till jobblistan", exact: true }),
+    ).toBeVisible();
+    await page.getByText("Fler verktyg", { exact: true }).click();
+    await page
+      .getByRole("button", { name: "Till veckans arbete →", exact: true })
+      .click();
     await page.getByText("+ Lägg till", { exact: true }).click();
     for (const name of ["Pass", "Uppgift", "Mål", "Vana"])
       await expect(

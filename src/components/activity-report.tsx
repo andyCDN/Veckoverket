@@ -25,12 +25,14 @@ export function ActivityReportView({
   onMonth,
   onChange,
   onEditing,
+  onApplication,
 }: {
   data: AppData;
   month?: string;
   onMonth: (month: string) => void;
   onChange: (data: AppData, base: AppData) => void;
   onEditing: (editing: boolean) => void;
+  onApplication: (id: string) => void;
 }) {
   const current = today();
   const month =
@@ -123,6 +125,14 @@ export function ActivityReportView({
       {item.kind === "job" && <p>Arbetsort: {item.location || "Ej ifylld"}</p>}
       <p className="help">{item.source}</p>
       <div className="career-actions">
+        {item.applicationId && (
+          <button
+            className="text-button"
+            onClick={() => onApplication(item.applicationId!)}
+          >
+            Öppna ansökan
+          </button>
+        )}
         {item.url && (
           <a href={item.url} target="_blank" rel="noopener noreferrer">
             Öppna annons

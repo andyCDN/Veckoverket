@@ -1,0 +1,109 @@
+.navigation {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 20;
+  background: var(--paper-light);
+  border: 1px solid currentColor;
+  padding: 0.6rem;
+  box-shadow: 3px 3px 0 currentColor;
+  margin-bottom: 0.6rem;
+}
+.navigation .tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 0.5rem;
+}
+.tabs button {
+  min-width: 0;
+  min-height: 48px;
+  padding: 0.65rem 0.35rem;
+  font-size: 0.8rem;
+  white-space: normal;
+}
+.navigation .tabs button[aria-pressed="true"],
+.navigation .tabs button[aria-pressed="true"]:hover,
+.navigation .tabs button[aria-pressed="true"]:focus-visible {
+  background: var(--blue);
+  color: white;
+  box-shadow: 3px 3px 0 var(--yellow);
+}
+.context {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+}
+.location {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.location button {
+  text-align: left;
+  min-height: 28px;
+}
+.contextLabel {
+  font-size: 0.82rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tools {
+  position: relative;
+  flex: 0 0 auto;
+}
+.tools summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 700;
+  min-height: 28px;
+}
+.menu {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  width: min(21rem, calc(100vw - 3rem));
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.8rem;
+  background: var(--paper-light);
+  border: 1px solid currentColor;
+  box-shadow: 3px 3px 0 currentColor;
+}
+.menu button {
+  justify-content: start;
+  text-align: left;
+  min-height: 36px;
+}
+.weekly summary {
+  cursor: pointer;
+  min-height: 36px;
+}
+.weekly summary strong {
+  margin-right: 0.5rem;
+}
+.weeklyContent {
+  padding-top: 0.75rem;
+  display: grid;
+  gap: 0.75rem;
+}
+@media (max-width: 560px) {
+  .navigation {
+    top: 0.25rem;
+    padding: 0.45rem;
+  }
+  .navigation .tabs {
+    gap: 0.35rem;
+  }
+  .tabs button {
+    font-size: 0.72rem;
+  }
+  .context {
+    gap: 0.4rem;
+  }
+  .contextLabel {
+    max-width: 55vw;
+  }
+}

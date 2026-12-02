@@ -102,6 +102,7 @@ import {
 } from "@/lib/job-cv-match";
 import { JobCvProfileEditor } from "./job-cv-profile";
 import { ActivityReportView } from "./activity-report";
+import { JobNavigationBar } from "./job-navigation";
 import {
   JobRequirements,
   type JobRequirementCheckHandler,
@@ -336,7 +337,10 @@ export function CareerView({
   );
   const historyApplication = applications.find((a) => a.id === historyId);
   const nextDate = (date: string) => (date && date >= today() ? date : today());
-  const detailedApplication = applications.find((a) => a.id === detailId);
+  const detailedApplication =
+    tab === "applications"
+      ? applications.find((a) => a.id === detailId)
+      : undefined;
   const sentApplication = applications.find((a) => a.id === sentId);
   const openJob = (a: JobApplication) => {
     setDetailId(a.id);
@@ -841,6 +845,55 @@ export function CareerView({
       </article>
     );
   };
+  const backTarget = navigation.returnTo ?? "applications";
+  const backLabels = {
+    applications: "Till jobblistan",
+    watch: "Till jobbspaningen",
+    report: "Till rapportunderlaget",
+    week: "Till veckans arbete",
+  };
+  const jobNavigation =
+    section === "jobs" ? (
+      <JobNavigationBar
+        tab={tab}
+        context={
+          detailedApplication
+            ? `Ansökan · ${detailedApplication.role} · ${detailedApplication.organization}`
+            : tab === "watch"
+              ? "Hitta och välj nya jobb"
+              : tab === "report"
+                ? "Underlag till Arbetsförmedlingen"
+                : tab === "deadlines"
+                  ? "Mina jobb / Deadlines och planering"
+                  : "Dina ansökningar och nästa steg"
+        }
+        onSelect={setTab}
+        back={
+          detailedApplication
+            ? {
+                label: backLabels[backTarget],
+                onClick: () =>
+                  backTarget === "week"
+                    ? onWeek()
+                    : updateNavigation({ tab: backTarget, detailId: null }),
+              }
+            : tab === "deadlines"
+              ? {
+                  label: "Till jobblistan",
+                  onClick: () => setTab("applications"),
+                }
+              : undefined
+        }
+        onProfile={() => setCvProfileOpen(true)}
+        onImport={() => setLinkedinOpen(true)}
+        onMessage={() => {
+          setMessageApplicationId(undefined);
+          setMessageOpen(true);
+        }}
+        onDeadlines={() => setTab("deadlines")}
+        onWeek={onWeek}
+      />
+    ) : null;
   return (
     <section
       className="career-view stack"
@@ -848,14 +901,14 @@ export function CareerView({
         section === "network" ? "Nätverk och kontakter" : "Jobbsökande"
       }
     >
-      <p>
-        {section === "network"
-          ? "Hantera kontakter och samtal här. Uppgifter och bevakningar följer med till Nästa steg i veckovyn."
-          : tab === "report"
-            ? "Sammanställ månadens underlag till Arbetsförmedlingen."
-            : "Hantera ansökningar här. Uppgifter och bevakningar följer med till Nästa steg i veckovyn."}
-      </p>
-      {tab !== "report" && (
+      {section === "jobs" && !detailedApplication && jobNavigation}
+      {section === "network" && (
+        <p>
+          Hantera kontakter och samtal här. Uppgifter och bevakningar följer med
+          till Nästa steg i veckovyn.
+        </p>
+      )}
+      {section === "network" && (
         <button className="text-button career-week-link" onClick={onWeek}>
           Till veckans arbete →
         </button>
@@ -884,31 +937,6 @@ export function CareerView({
           ))}
         </div>
       )}
-      {section === "jobs" && !detailedApplication && tab !== "deadlines" && (
-        <div className="career-tabs" role="group" aria-label="Jobbverktyg">
-          <button
-            className="button secondary"
-            aria-pressed={tab === "applications"}
-            onClick={() => setTab("applications")}
-          >
-            Mina jobb
-          </button>
-          <button
-            className="button secondary"
-            aria-pressed={tab === "watch"}
-            onClick={() => setTab("watch")}
-          >
-            Jobbspaning
-          </button>
-          <button
-            className="button secondary"
-            aria-pressed={tab === "report"}
-            onClick={() => setTab("report")}
-          >
-            Rapportunderlag
-          </button>
-        </div>
-      )}
       {section === "jobs" && tab === "report" && (
         <ActivityReportView
           data={data}
@@ -916,12 +944,18 @@ export function CareerView({
           onMonth={(reportMonth) => updateNavigation({ reportMonth })}
           onChange={onChange}
           onEditing={setReportEditing}
+          onApplication={setDetailId}
         />
       )}
       {section === "jobs" && tab === "watch" && (
         <JobWatch
-          showAll={navigation.watchAll ?? false}
-          onShowAll={(watchAll) => updateNavigation({ watchAll })}
+          view={
+            navigation.watchView ??
+            (navigation.watchAll ? "review" : "priority")
+          }
+          onView={(watchView) =>
+            updateNavigation({ watchView, watchAll: watchView === "review" })
+          }
           jobSearch={data.jobSearch}
           applications={applications}
           dismissedUrls={data.dismissedJobUrls ?? []}
@@ -976,11 +1010,6 @@ export function CareerView({
           }}
         />
       )}
-      {section === "jobs" && tab === "deadlines" && (
-        <button className="text-button" onClick={() => setTab("applications")}>
-          Till jobblistan
-        </button>
-      )}
       {message && <p role="status">{message}</p>}
       {section === "network" && tab === "actions" && (
         <CareerActions
@@ -1004,9 +1033,7 @@ export function CareerView({
       {tab === "applications" &&
         (detailedApplication ? (
           <section className="job-detail stack" aria-label="Ansökans detaljer">
-            <button className="text-button" onClick={() => setDetailId(null)}>
-              Till jobblistan
-            </button>
+            {jobNavigation}
             {renderApplication(detailedApplication)}
           </section>
         ) : (
@@ -1015,7 +1042,6 @@ export function CareerView({
             onWeek={(pickWeek) => updateNavigation({ pickWeek })}
             onTogglePick={togglePick}
             resumeId={navigation.lastId}
-            onProfile={() => setCvProfileOpen(true)}
             data={data}
             lane={jobLane}
             onLane={setJobLane}
@@ -1032,12 +1058,6 @@ export function CareerView({
               setMessageOpen(true);
             }}
             onRemove={removeJob}
-            onImport={() => setLinkedinOpen(true)}
-            onGlobalMessage={() => {
-              setMessageApplicationId(undefined);
-              setMessageOpen(true);
-            }}
-            onDeadlines={() => setTab("deadlines")}
           />
         ))}
       {tab === "contacts" && (
@@ -1217,7 +1237,6 @@ export function CareerView({
           onOpenExisting={(id) => {
             setAddJobOpen(false);
             setCaptureSeed(undefined);
-            setTab("applications");
             setDetailId(id);
           }}
           onMerge={(id, incoming) => {
@@ -1226,7 +1245,6 @@ export function CareerView({
               onChange(next, data);
               setAddJobOpen(false);
               setCaptureSeed(undefined);
-              setTab("applications");
               setDetailId(id);
               setJobLane(
                 jobWorkspace(next).find((row) => row.application.id === id)
@@ -1252,7 +1270,6 @@ export function CareerView({
             );
             setAddJobOpen(false);
             setCaptureSeed(undefined);
-            setTab("applications");
             setDetailId(a.id);
             setJobLane("todo");
             setMessage(

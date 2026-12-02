@@ -21,16 +21,12 @@ export function JobList({
   onPrimary,
   onMessage,
   onRemove,
-  onImport,
-  onGlobalMessage,
-  onDeadlines,
   query,
   onQuery,
   week,
   onWeek,
   onTogglePick,
   resumeId,
-  onProfile,
 }: {
   data: AppData;
   lane: JobLane;
@@ -40,16 +36,12 @@ export function JobList({
   onPrimary: (row: JobRow) => void;
   onMessage: (application: JobApplication) => void;
   onRemove: (application: JobApplication) => void;
-  onImport: () => void;
-  onGlobalMessage: () => void;
-  onDeadlines: () => void;
   query: string;
   onQuery: (query: string) => void;
   week: string;
   onWeek: (week: string) => void;
   onTogglePick: (id: string) => void;
   resumeId: string | null;
-  onProfile: () => void;
 }) {
   const [boundary, setBoundary] = useState(planningBoundary);
   useEffect(() => {
@@ -274,23 +266,6 @@ export function JobList({
           </article>
         ))}
       </div>
-      <details className="job-tools">
-        <summary>Fler verktyg</summary>
-        <div className="career-actions">
-          <button className="text-button" onClick={onProfile}>
-            CV för jobbmatchning
-          </button>
-          <button className="text-button" onClick={onImport}>
-            Importera flera LinkedIn-jobb
-          </button>
-          <button className="text-button" onClick={onGlobalMessage}>
-            Klistra in besked utan valt jobb
-          </button>
-          <button className="text-button" onClick={onDeadlines}>
-            Deadlines och planering
-          </button>
-        </div>
-      </details>
     </section>
   );
 }

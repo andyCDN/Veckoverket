@@ -439,8 +439,9 @@ for (const width of [1440, 390]) {
         .data.applications!.find((job) => job.id === added.id)!,
     );
     await detail
-      .getByRole("button", { name: "Till jobblistan", exact: true })
+      .getByRole("button", { name: "Till jobbspaningen", exact: true })
       .click();
+    await page.getByRole("button", { name: "Mina jobb", exact: true }).click();
     await page
       .getByRole("button", { name: "Lägg till jobb", exact: true })
       .click();
