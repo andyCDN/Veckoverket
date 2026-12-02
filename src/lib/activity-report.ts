@@ -17,6 +17,7 @@ export type ReportRow = {
   source: string;
   url?: string;
   applicationId?: string;
+  applicationType?: JobApplication["applicationType"];
   defaultIncluded: boolean;
   included: boolean;
 };
@@ -27,6 +28,10 @@ export const REPORT_KIND_LABELS = {
   learning: "Kompetensutveckling",
   search: "Jobbsökaraktivitet",
 } as const;
+export const reportActivityLabel = (row: ReportRow) =>
+  row.applicationType === "spontaneous"
+    ? "Spontanansökan"
+    : REPORT_KIND_LABELS[row.kind];
 
 export function reportMonthOffset(month: string, offset: number) {
   if (!/^\d{4}-(?:0[1-9]|1[0-2])$/u.test(month) || !isLocalDate(`${month}-01`))
@@ -116,11 +121,17 @@ export function activityReport(data: AppData, month: string, asOf = today()) {
           title: app.role,
           organization: app.organization,
           location: app.location?.trim() ?? "",
-          source: app.appliedOn
-            ? "Ansökningsdatum bekräftat"
-            : "Datum från markeringen Skickad",
+          source:
+            app.applicationType === "spontaneous"
+              ? "Registrerad spontanansökan"
+              : app.appliedOn
+                ? "Ansökningsdatum bekräftat"
+                : "Datum från markeringen Skickad",
           url: documentUrl(app.advertisement?.url ?? "") || undefined,
           applicationId: app.id,
+          ...(app.applicationType
+            ? { applicationType: app.applicationType }
+            : {}),
           defaultIncluded: true,
         });
     }
@@ -335,7 +346,7 @@ export function activityReportText(report: ActivityReport) {
     "",
     ...selected.map((row) =>
       [
-        `${row.date} · ${REPORT_KIND_LABELS[row.kind]} · ${row.title}`,
+        `${row.date} · ${reportActivityLabel(row)} · ${row.title}`,
         row.organization
           ? `Arbetsgivare/organisation: ${row.organization}`
           : "",
@@ -367,7 +378,7 @@ export function activityReportCsv(report: ActivityReport) {
         .filter((row) => row.included)
         .map((row) => [
           row.date,
-          REPORT_KIND_LABELS[row.kind],
+          reportActivityLabel(row),
           row.title,
           row.organization,
           row.location,

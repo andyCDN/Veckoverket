@@ -187,6 +187,7 @@ export type ApplicationInterview = {
 };
 export type JobApplication = {
   id: string;
+  applicationType?: "advertised" | "spontaneous";
   organization: string;
   appliedOn?: string;
   location?: string;

@@ -4,7 +4,7 @@ import type { AppData, JobApplication } from "@/lib/types";
 import { today } from "@/lib/date";
 import {
   ACTIVITY_REPORT_URL,
-  REPORT_KIND_LABELS,
+  reportActivityLabel,
   activityReport,
   activityReportCsv,
   activityReportText,
@@ -26,6 +26,7 @@ export function ActivityReportView({
   onChange,
   onEditing,
   onApplication,
+  onSpontaneous,
 }: {
   data: AppData;
   month?: string;
@@ -33,6 +34,7 @@ export function ActivityReportView({
   onChange: (data: AppData, base: AppData) => void;
   onEditing: (editing: boolean) => void;
   onApplication: (id: string) => void;
+  onSpontaneous: () => void;
 }) {
   const current = today();
   const month =
@@ -116,7 +118,7 @@ export function ActivityReportView({
         />
         <span>
           <span className={styles.date}>
-            {item.date} · {REPORT_KIND_LABELS[item.kind]}
+            {item.date} · {reportActivityLabel(item)}
           </span>
           <strong>{item.title}</strong>
         </span>
@@ -165,6 +167,9 @@ export function ActivityReportView({
           Granska månadens aktiviteter och ta med underlaget till
           Arbetsförmedlingen.
         </p>
+        <button className="button secondary" onClick={onSpontaneous}>
+          Registrera spontanansökan
+        </button>
       </div>
       <div className={styles.month}>
         <button

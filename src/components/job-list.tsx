@@ -17,6 +17,7 @@ export function JobList({
   lane,
   onLane,
   onAdd,
+  onSpontaneous,
   onOpen,
   onPrimary,
   onMessage,
@@ -32,6 +33,7 @@ export function JobList({
   lane: JobLane;
   onLane: (lane: JobLane) => void;
   onAdd: () => void;
+  onSpontaneous: () => void;
   onOpen: (application: JobApplication) => void;
   onPrimary: (row: JobRow) => void;
   onMessage: (application: JobApplication) => void;
@@ -77,9 +79,14 @@ export function JobList({
           <h2>Mina jobb</h2>
           <p>Jobbet och nästa steg på samma rad.</p>
         </div>
-        <button className="button primary" onClick={onAdd}>
-          Lägg till jobb
-        </button>
+        <div className="career-actions">
+          <button className="button primary" onClick={onAdd}>
+            Lägg till jobb
+          </button>
+          <button className="button secondary" onClick={onSpontaneous}>
+            Registrera spontanansökan
+          </button>
+        </div>
       </div>
       <JobWeeklyFocus
         week={week}
@@ -193,6 +200,9 @@ export function JobList({
                 </button>
               </h3>
               <p>{row.application.organization}</p>
+              {row.application.applicationType === "spontaneous" && (
+                <p className="help">Spontanansökan</p>
+              )}
               {row.lane !== "closed" && (
                 <button
                   type="button"
