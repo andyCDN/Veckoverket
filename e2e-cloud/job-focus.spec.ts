@@ -411,8 +411,9 @@ test("jobbvyns återupptagning och CV-underlag hålls isär mellan konton", asyn
   await expect(
     jobList(page).getByLabel("Sök jobb", { exact: true }),
   ).toHaveValue("");
-  await jobList(page).getByText("Fler verktyg", { exact: true }).click();
-  await jobList(page)
+  await page.getByText("Fler verktyg", { exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Navigering i jobbvyn", exact: true })
     .getByRole("button", { name: "CV för jobbmatchning", exact: true })
     .click();
   await expect(

@@ -27,6 +27,7 @@ import {
   type JobRequirementCheckHandler,
 } from "./job-requirements";
 import { Modal } from "./modal";
+import type { JobWatchView } from "@/lib/use-job-navigation";
 
 const key = (url: string) => jobUrlKey(url) ?? "";
 const localTime = (value: string) =>
@@ -43,8 +44,8 @@ export function JobWatch({
   onDismissalReason,
   onProfile,
   onCheck,
-  showAll,
-  onShowAll: setShowAll,
+  view,
+  onView,
 }: {
   applications: JobApplication[];
   dismissedUrls: string[];
@@ -57,8 +58,8 @@ export function JobWatch({
   onDismissalReason: (url: string, reason?: JobWatchDecision["reason"]) => void;
   onProfile: () => void;
   onCheck: JobRequirementCheckHandler;
-  showAll: boolean;
-  onShowAll: (showAll: boolean) => void;
+  view: JobWatchView;
+  onView: (view: JobWatchView) => void;
 }) {
   const [feed, setFeed] = useState<JobWatchFeed | null>(null);
   const [loading, setLoading] = useState(true);
@@ -69,7 +70,8 @@ export function JobWatch({
   const [revisitOn, setRevisitOn] = useState("");
   const [laterError, setLaterError] = useState("");
   const [decisionMessage, setDecisionMessage] = useState("");
-  const [excludedSelected, setShowExcluded] = useState(false);
+  const excludedSelected = view === "excluded";
+  const showAll = view === "review";
   useEffect(() => {
     const timer = setInterval(() => setCurrentDate(today()), 60000);
     return () => clearInterval(timer);
@@ -176,8 +178,9 @@ export function JobWatch({
     ({ review }) => review.kind === "priority",
   );
   useEffect(() => {
-    if (!excluded.length) setShowExcluded(false);
-  }, [excluded.length]);
+    if (!loading && feed && !excluded.length && view === "excluded")
+      onView("priority");
+  }, [loading, feed, excluded.length, view, onView]);
   const startJobs = [
     ...returning,
     ...priorities.filter((row) => !returning.includes(row)),
@@ -407,20 +410,14 @@ export function JobWatch({
             <button
               className="button secondary"
               aria-pressed={!showAll && !showExcluded}
-              onClick={() => {
-                setShowExcluded(false);
-                setShowAll(false);
-              }}
+              onClick={() => onView("priority")}
             >
               Prioriterade
             </button>
             <button
               className="button secondary"
               aria-pressed={showAll && !showExcluded}
-              onClick={() => {
-                setShowExcluded(false);
-                setShowAll(true);
-              }}
+              onClick={() => onView("review")}
             >
               Att granska ({toReview.length})
             </button>
@@ -428,7 +425,7 @@ export function JobWatch({
               <button
                 className="button secondary"
                 aria-pressed={showExcluded}
-                onClick={() => setShowExcluded(true)}
+                onClick={() => onView("excluded")}
               >
                 Bortsorterade ({excluded.length})
               </button>

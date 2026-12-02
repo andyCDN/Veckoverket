@@ -10,7 +10,9 @@ import type { JobLane } from "./job-workspace";
 import { monday } from "./date";
 import { isLocalDate } from "./google-time";
 
-type JobNavigation = {
+export type JobSection = "applications" | "watch" | "report";
+export type JobWatchView = "priority" | "review" | "excluded";
+export type JobNavigation = {
   tab: string;
   lane: JobLane;
   query: string;
@@ -20,9 +22,35 @@ type JobNavigation = {
   pickWeek?: string;
   watchAll?: boolean;
   reportMonth?: string;
+  returnTo?: JobSection | "week";
+  watchView?: JobWatchView;
 };
 const viewKey = (s: JobNavigation) =>
-  s.tab === "applications" && s.detailId ? `job:${s.detailId}` : s.tab;
+  s.tab === "applications" && s.detailId
+    ? `job:${s.detailId}`
+    : s.tab === "watch"
+      ? `watch:${s.watchView ?? (s.watchAll ? "review" : "priority")}`
+      : s.tab;
+
+export function nextJobNavigation(
+  current: JobNavigation,
+  patch: Partial<JobNavigation>,
+): JobNavigation {
+  const next = { ...current, ...patch };
+  if (patch.detailId) {
+    next.tab = "applications";
+    next.returnTo = current.detailId
+      ? (current.returnTo ?? "applications")
+      : current.tab === "watch" || current.tab === "report"
+        ? current.tab
+        : "applications";
+    next.lastId = patch.detailId;
+  } else if (patch.tab !== undefined || patch.detailId === null) {
+    next.detailId = null;
+    delete next.returnTo;
+  }
+  return next;
+}
 const validId = (value: unknown) =>
   value === null ||
   (typeof value === "string" && value.length > 0 && value.length <= 200);
@@ -43,6 +71,10 @@ export function readJobNavigation(raw: string | null): JobNavigation | null {
           !isLocalDate(s.pickWeek) ||
           monday(s.pickWeek) !== s.pickWeek)) ||
       (s.watchAll !== undefined && typeof s.watchAll !== "boolean") ||
+      (s.returnTo !== undefined &&
+        !["applications", "watch", "report", "week"].includes(s.returnTo)) ||
+      (s.watchView !== undefined &&
+        !["priority", "review", "excluded"].includes(s.watchView)) ||
       (s.reportMonth !== undefined &&
         (typeof s.reportMonth !== "string" ||
           !/^\d{4}-\d{2}$/u.test(s.reportMonth) ||
@@ -60,6 +92,10 @@ export function readJobNavigation(raw: string | null): JobNavigation | null {
       )
     )
       return null;
+    if (s.tab !== "applications") {
+      s.detailId = null;
+      delete s.returnTo;
+    }
     return s;
   } catch {
     return null;
@@ -93,6 +129,7 @@ export function useJobNavigation(
           tab: "applications",
           detailId: initialId,
           lastId: initialId,
+          returnTo: "week" as const,
           scrolls: { ...state.scrolls, [`job:${initialId}`]: 0 },
         }
       : state;
@@ -120,10 +157,10 @@ export function useJobNavigation(
   const update = useCallback(
     (patch: Partial<JobNavigation>) => {
       const before = current.current;
-      const switching = viewKey(before) !== viewKey({ ...before, ...patch });
+      const switching =
+        viewKey(before) !== viewKey(nextJobNavigation(before, patch));
       if (switching) rememberScroll();
-      const next = { ...current.current, ...patch };
-      if (patch.detailId) next.lastId = patch.detailId;
+      const next = nextJobNavigation(current.current, patch);
       if (switching) restoring.current = true;
       current.current = next;
       setNavigation(next);
@@ -137,7 +174,10 @@ export function useJobNavigation(
     restoring.current = true;
     const frame = requestAnimationFrame(() => {
       window.scrollTo({
-        top: current.current.scrolls[mode] ?? 0,
+        top:
+          current.current.scrolls[mode] ??
+          (mode.startsWith("watch:") ? current.current.scrolls.watch : 0) ??
+          0,
         behavior: "instant",
       });
       restoring.current = false;
