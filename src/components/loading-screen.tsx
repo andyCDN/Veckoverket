@@ -1,5 +1,56 @@
-import type { ReactNode } from "react";
+"use client";
+import { useEffect, useState, type ReactNode } from "react";
 import styles from "./loading-screen.module.css";
+
+export function StartupTransition({
+  loading = false,
+  message,
+  failed,
+  recovery,
+  children,
+}: {
+  loading?: boolean;
+  message?: string;
+  failed?: boolean;
+  recovery?: ReactNode;
+  children?: ReactNode;
+}) {
+  const [visible, setVisible] = useState(loading);
+  useEffect(() => {
+    if (loading) {
+      setVisible(true);
+      return;
+    }
+    // Also remove the overlay when transitions are disabled or the browser
+    // does not deliver animationend (for example in a background tab).
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const timeout = setTimeout(() => setVisible(false), reduced ? 0 : 500);
+    return () => clearTimeout(timeout);
+  }, [loading]);
+  return (
+    <>
+      {children}
+      {(loading || visible) && (
+        <div
+          className={`${styles.overlay} ${!loading ? styles.leaving : ""}`}
+          data-startup-state={loading ? "loading" : "leaving"}
+          aria-hidden={!loading || undefined}
+          inert={!loading}
+          onAnimationEnd={(event) => {
+            if (!loading && event.target === event.currentTarget)
+              setVisible(false);
+          }}
+        >
+          <LoadingScreen message={message} failed={failed}>
+            {recovery}
+          </LoadingScreen>
+        </div>
+      )}
+    </>
+  );
+}
 
 export function LoadingScreen({
   message = "Laddar veckoplanen…",

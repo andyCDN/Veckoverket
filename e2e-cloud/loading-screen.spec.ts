@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { mock, login, status } from "./helpers";
+import { mock, login } from "./helpers";
 
 test("RISO-laddning visas under hämtning, fungerar på små skärmar och lämnar över till planen", async ({
   page,
@@ -61,10 +61,133 @@ test("RISO-laddning visas under hämtning, fungerar på små skärmar och lämna
     ).toEqual([]);
     release();
     await expect(screen).not.toBeVisible();
-    await expect(page.locator(".calendar-grid")).toBeVisible();
-    await status(page, "Sparat i molnet");
+    await expect(page.locator("[data-startup-state]")).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Veckoöversikt", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "Huvudnavigation" }),
+    ).toBeVisible();
     expect(f.errors).toEqual([]);
   } finally {
     release();
   }
+});
+
+test("splashscreenen tonar över den färdiga planen och lämnar inga klickblockerande lager", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const f = await mock(page);
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    "http://127.0.0.1:54321/rest/v1/workspaces**",
+    async (route) => {
+      await pending;
+      await route.fallback();
+    },
+  );
+  try {
+    await page.goto("./");
+    await login(page);
+    const overlay = page.locator('[data-startup-state="loading"]');
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toHaveCSS("opacity", "1");
+    await page.evaluate(() => {
+      const screen = document.querySelector<HTMLElement>(
+        '[data-startup-state="loading"]',
+      )!;
+      const samples: {
+        opacity: number;
+        ready: boolean;
+        inert: boolean;
+        pointerEvents: string;
+        hidden: string | null;
+      }[] = [];
+      (window as any).__startupSamples = samples;
+      const observer = new MutationObserver(() => {
+        if (screen.dataset.startupState !== "leaving") return;
+        observer.disconnect();
+        const sample = () => {
+          if (!screen.isConnected) return;
+          const css = getComputedStyle(screen);
+          samples.push({
+            opacity: Number(css.opacity),
+            ready: Boolean(document.querySelector('[data-view="planner"]')),
+            inert: screen.inert,
+            pointerEvents: css.pointerEvents,
+            hidden: screen.getAttribute("aria-hidden"),
+          });
+          requestAnimationFrame(sample);
+        };
+        sample();
+      });
+      observer.observe(screen, {
+        attributes: true,
+        attributeFilter: ["data-startup-state"],
+      });
+    });
+    release();
+    await expect(page.locator("[data-startup-state]")).toHaveCount(0);
+    const samples = (await page.evaluate(
+      () => (window as any).__startupSamples,
+    )) as {
+      opacity: number;
+      ready: boolean;
+      inert: boolean;
+      pointerEvents: string;
+      hidden: string | null;
+    }[];
+    expect(
+      samples.some((sample) => sample.opacity > 0 && sample.opacity < 1),
+      JSON.stringify(samples),
+    ).toBe(true);
+    expect(
+      samples.every(
+        (sample) =>
+          sample.ready &&
+          sample.inert &&
+          sample.pointerEvents === "none" &&
+          sample.hidden === "true",
+      ),
+    ).toBe(true);
+    await page
+      .getByRole("navigation", { name: "Huvudnavigation" })
+      .getByRole("button", { name: "Jobb", exact: true })
+      .click();
+    await expect(
+      page.getByRole("region", { name: "Jobblista", exact: true }),
+    ).toBeVisible();
+    expect(f.errors).toEqual([]);
+  } finally {
+    release();
+  }
+});
+
+test("hämtningsfel stannar kvar med fungerande återförsök tills planen kan visas", async ({
+  page,
+}) => {
+  const f = await mock(page);
+  f.failLoad = true;
+  await page.goto("./");
+  await login(page);
+  const screen = page.locator('[data-startup-state="loading"]');
+  await expect(screen.getByRole("status")).toHaveText(
+    "Planen kunde inte hämtas.",
+  );
+  await expect(screen).toHaveCSS("opacity", "1");
+  await expect(screen).not.toHaveAttribute("inert");
+  f.failLoad = false;
+  await screen
+    .getByRole("button", { name: "Försök igen", exact: true })
+    .click();
+  await expect(page.locator("[data-startup-state]")).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", { name: "Huvudnavigation" }),
+  ).toBeVisible();
+  expect(f.errors).toEqual([]);
 });
