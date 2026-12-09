@@ -11,8 +11,9 @@ sparad ansökan med samma annons visas inte igen i Inkorgen.
 1. Skapa en app för eget bruk enligt [LinkedIns guide för Member Data
    Portability (Member)](https://learn.microsoft.com/en-us/linkedin/dma/member-data-portability/member-data-portability-member/).
    Begär medlemsprodukten enligt guiden (inte produkt för tredje part).
-   Godkänn `r_dma_portability_member` för ditt eget LinkedIn-konto och
-   skapa en åtkomsttoken enligt guiden. Synken läser bara domänen
+   Välj appen i LinkedIns **OAuth Token Tools → Create token**, markera
+   `r_dma_portability_self_serve` och godkänn åtkomsten för ditt eget
+   LinkedIn-konto. Synken läser bara domänen
    [SAVED_JOBS](https://learn.microsoft.com/en-us/linkedin/dma/member-data-portability/shared/snapshot-domain).
 2. Kör migrationen `supabase/migrations/202612090001_linkedin_saved_inbox.sql`
    i målprojektet och publicera Edge-funktionen:
@@ -31,8 +32,18 @@ sparad ansökan med samma annons visas inte igen i Inkorgen.
    Inkorg → Senast synkad**. Klicka **Uppdatera inkorgen** för att läsa om
    listan. Knappen triggar inte en ny hämtning från LinkedIn.
 
-Om LinkedIn-tillståndet upphör behöver åtkomsttoken ersättas i Supabase.
-Ingen automatisk tokenförnyelse görs. Vid avstängning: kör
+## Förnya åtkomsttoken
+
+Veckoverket förnyar inte token automatiskt. LinkedIn anger normalt 60 dagars
+livslängd för en [OAuth-åtkomsttoken](https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow#step-3-exchange-authorization-code-for-an-access-token).
+Utgå från den giltighetstid LinkedIn visar för din token. Skapa en ny token
+med samma app och behörighet enligt steg 1 innan den gamla löper ut. Ersätt
+bara `LINKEDIN_SAVED_ACCESS_TOKEN` i **Edge Function Secrets**. Kontrollera
+sedan nästa körning i **Jobb → Inkorg → Senast synkad**.
+
+## Stäng av synken
+
+Kör
 `select cron.unschedule('veckoverket-linkedin-saved');`, ta bort
 hemligheterna och återkalla behörigheten hos LinkedIn. Om du även vill radera
 den importerade LinkedIn-datan, radera kontots poster i
