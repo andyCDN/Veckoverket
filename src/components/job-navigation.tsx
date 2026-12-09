@@ -40,6 +40,7 @@ export function JobNavigationBar({
           [
             ["applications", "Mina jobb"],
             ["watch", "Jobbspaning"],
+            ["inbox", "Inkorg"],
             ["report", "Rapportunderlag"],
           ] as const
         ).map(([id, label]) => (

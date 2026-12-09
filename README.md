@@ -205,3 +205,7 @@ De tre viktigaste nästa stegen är:
 Veckans mål visas tillsammans med sina uppgifter i veckovyn. **Föreslå pass** öppnar ett gemensamt planeringsflöde där uppgifter och vanotillfällen kan väljas och prioriteras. Ange 15–240 minuter per pass och välj vid behov dag. Granska förslaget innan **Lägg in … pass i veckan**. Obundna, framtida genererade pass i samma område kan ersättas av det konkreta arbetet; övriga bokningar skyddas. Arbete som inte ryms visas som **Behöver fortfarande planeras**. Större arbetsuppgifter kan delas i flera konkreta uppgifter.
 
 Måndagscheckens **Planera veckans mål och vanor** öppnar samma flöde och återgår till checken efter planering. Redan bokade uppgifter öppnar sitt befintliga pass. Genomförd arbetstid markerar inte automatiskt en jobbmålsuppgift som klar; utfallet bekräftas med uppgiftens avbockning. Pass som hör till en vana räknas automatiskt i vanomatrisen när de genomförs. En kalenderbaserad avbockning öppnar sitt källpass om du vill ändra den. Paus och ändrade vanomål raderar inte bokningar eller historik.
+
+### LinkedIn till Inkorg
+
+Se [installationsguiden för sparade LinkedIn-jobb](docs/linkedin-saved-sync.md).
