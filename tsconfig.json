@@ -27,6 +27,7 @@
   "exclude": [
     "node_modules",
     "supabase/functions/linkedin-job/index.ts",
+    "supabase/functions/linkedin-saved-sync/index.ts",
     "supabase/functions/calendar-ical/index.ts",
     "supabase/functions/recording/index.ts",
     "supabase/functions/recording-worker/index.ts"

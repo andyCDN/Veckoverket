@@ -57,6 +57,7 @@ import { CvAgent } from "./cv-agent";
 import { ApplicationMessage } from "./application-message";
 import { applyApplicationMessage } from "@/lib/application-message";
 import { LinkedInImport } from "./linkedin-import";
+import { LinkedInInbox } from "./linkedin-inbox";
 import {
   importLinkedInJobs,
   linkedInApplicationDraft,
@@ -858,6 +859,7 @@ export function CareerView({
   const backLabels = {
     applications: "Till jobblistan",
     watch: "Till jobbspaningen",
+    inbox: "Till inkorgen",
     report: "Till rapportunderlaget",
     week: "Till veckans arbete",
   };
@@ -870,11 +872,13 @@ export function CareerView({
             ? `Ansökan · ${detailedApplication.role} · ${detailedApplication.organization}`
             : tab === "watch"
               ? "Hitta och välj nya jobb"
-              : tab === "report"
-                ? "Underlag till Arbetsförmedlingen"
-                : tab === "deadlines"
-                  ? "Mina jobb / Deadlines och planering"
-                  : "Dina ansökningar och nästa steg"
+              : tab === "inbox"
+                ? "Sparade LinkedIn-jobb"
+                : tab === "report"
+                  ? "Underlag till Arbetsförmedlingen"
+                  : tab === "deadlines"
+                    ? "Mina jobb / Deadlines och planering"
+                    : "Dina ansökningar och nästa steg"
         }
         onSelect={setTab}
         back={
@@ -955,6 +959,29 @@ export function CareerView({
           onEditing={setReportEditing}
           onApplication={setDetailId}
           onSpontaneous={() => setSpontaneousOpen(true)}
+        />
+      )}
+      {section === "jobs" && tab === "inbox" && (
+        <LinkedInInbox
+          key={storageScope}
+          userId={storageScope}
+          applications={applications}
+          dismissedUrls={data.dismissedJobUrls ?? []}
+          onReview={(job) => {
+            setCaptureSeed(
+              linkedInApplicationDraft({
+                key: uid(),
+                url: job.job_url,
+                role: job.role,
+                organization: job.organization,
+                deadline: "",
+                nextAction: "",
+                followUpDate: "",
+                selected: true,
+              }),
+            );
+            setAddJobOpen(true);
+          }}
         />
       )}
       {section === "jobs" && tab === "watch" && (

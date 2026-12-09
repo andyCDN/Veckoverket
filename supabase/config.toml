@@ -21,3 +21,7 @@ import_map = "./functions/deno.json"
 verify_jwt = false
 import_map = "./functions/deno.json"
 entrypoint = "./functions/linkedin-job/index.ts"
+
+[functions.linkedin-saved-sync]
+verify_jwt = false
+import_map = "./functions/deno.json"

@@ -10,7 +10,7 @@ import type { JobLane } from "./job-workspace";
 import { monday } from "./date";
 import { isLocalDate } from "./google-time";
 
-export type JobSection = "applications" | "watch" | "report";
+export type JobSection = "applications" | "watch" | "report" | "inbox";
 export type JobWatchView = "priority" | "review" | "excluded";
 export type JobNavigation = {
   tab: string;
@@ -41,7 +41,9 @@ export function nextJobNavigation(
     next.tab = "applications";
     next.returnTo = current.detailId
       ? (current.returnTo ?? "applications")
-      : current.tab === "watch" || current.tab === "report"
+      : current.tab === "watch" ||
+          current.tab === "report" ||
+          current.tab === "inbox"
         ? current.tab
         : "applications";
     next.lastId = patch.detailId;
@@ -60,7 +62,9 @@ export function readJobNavigation(raw: string | null): JobNavigation | null {
     const s = JSON.parse(raw ?? "null");
     if (
       !s ||
-      !["applications", "watch", "report", "deadlines"].includes(s.tab) ||
+      !["applications", "watch", "inbox", "report", "deadlines"].includes(
+        s.tab,
+      ) ||
       !["todo", "waiting", "closed"].includes(s.lane) ||
       typeof s.query !== "string" ||
       s.query.length > 300 ||
@@ -72,7 +76,9 @@ export function readJobNavigation(raw: string | null): JobNavigation | null {
           monday(s.pickWeek) !== s.pickWeek)) ||
       (s.watchAll !== undefined && typeof s.watchAll !== "boolean") ||
       (s.returnTo !== undefined &&
-        !["applications", "watch", "report", "week"].includes(s.returnTo)) ||
+        !["applications", "watch", "inbox", "report", "week"].includes(
+          s.returnTo,
+        )) ||
       (s.watchView !== undefined &&
         !["priority", "review", "excluded"].includes(s.watchView)) ||
       (s.reportMonth !== undefined &&
