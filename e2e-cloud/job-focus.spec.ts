@@ -277,6 +277,12 @@ for (const width of [1440, 390]) {
     await page.reload();
     await navigateTo(page, "Jobb");
     await expect(first).toContainText("Dags att bedöma igen");
+    await first.getByRole("button", { name: "Intressant", exact: true }).click();
+    await expect.poll(() => f.documents.get(userA)!.data.jobSearch?.decisions?.[0].kind).toBe("shortlisted");
+    expect(f.documents.get(userA)!.data.applications).toEqual(data.applications);
+    await page.reload();
+    await navigateTo(page, "Jobb");
+    await page.getByRole("region", { name: "Jobbspaning", exact: true }).getByRole("button", { name: /^Mitt urval/ }).click();
     await first.getByRole("button", { name: "Ta vidare", exact: true }).click();
     await expect(detail(page)).toContainText("Politiskt sakkunnig · Förbundet");
     await expect(page.getByRole("dialog")).toHaveCount(0);
