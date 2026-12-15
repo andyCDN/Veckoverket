@@ -1056,6 +1056,8 @@ export function CareerView({
             data={data}
             lane={jobLane}
             onLane={setJobLane}
+            workFilter={navigation.workFilter ?? "all"}
+            onWorkFilter={(workFilter) => updateNavigation({ workFilter })}
             onWatch={() => setTab("watch")}
             onReport={() => setTab("report")}
             query={query}
