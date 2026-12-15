@@ -271,7 +271,7 @@ export function JobWatch({
                     {info.name}
                   </a>
                   {source.status === "ok"
-                    ? ` · ${source.count} lästa annonser · kontrollerad ${localTime(source.checkedAt)}`
+                    ? ` · ${source.count} annonser efter källfilter · kontrollerad ${localTime(source.checkedAt)}`
                     : source.lastSuccessfulAt
                       ? ` · kunde inte uppdateras · visar senaste lyckade hämtningen från ${localTime(source.lastSuccessfulAt)}`
                       : " · kunde inte hämtas ännu"}

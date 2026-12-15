@@ -553,6 +553,24 @@ export function parseJobTechHit(ad, source, remote = false) {
   };
 }
 
+export function qualifiedWatchJob(job) {
+  const title = job.role || "", text = job.text || "", loc = (job.location || "").replace(/ · Möjlig distans \(sökfilter\)/u,"");
+  const hard = /biomedicinsk|(?:it|teknisk|tekniska|bygg|installations|produktions|elektronik|embedded|elkraft|kalkyl|fastighet|anläggnings|gis|data|system|sase|zero trust|infrastruktur)[- ]*(?:projektled|projektchef|samordn|strateg|analytik|handlägg)|(?:projektled|projektchef|samordn|strateg|analytik|handlägg).{0,35}(?:inom it\b|bygg\b|mark och anläggning|fastighet|datacenter|geoteknik|elkraft|teknisk verifiering|tvärbanan|expressbuss|teknisk drift|reservdelslogistik)|underrättelse|vid must|terrorismsektion|toxikolog|miljöriskbedöm|regulatorisk handlägg|förvar|bistånd|insatser äldre|inköp|upphandling|aml|kyc|kvantitativ|redovisning|bygglov|geoteknik|transportavtal|sambandscentral|teknisk sakkunnig|sakkunnig inom el|laborator|smittskydd|zoonos|veterinär|suicidutred|elektromagnet|kärnavfallsfinansiering|facility management|reservdels|fastighets|försvarsindustrin|läkemedelsformulering|konstruktion|kalkylator|sälj|löne|rekryteringskonsult|butik|restaurant|restaurang|hemtjänst|tandvård|kundservice|habiliteringscenter|informationssäkerhet|tillämpad ai|statistiker|funktionsnedsättning vikariat/i;
+  if(hard.test(title)) return false;
+  const local = /stockholm|sundbyberg|solna|nacka|huddinge|haninge|tyresö|täby|danderyd|lidingö|sollentuna|järfälla|botkyrka|södertälje|salem|vaxholm|värmdö|vallentuna|upplands|sigtuna|nynäshamn|norrtälje|ekerö|österåker|bromma|farsta|kista|hägersten|älvsjö|skarpnäck|skärholmen|vällingby|hässelby|spånga|enskede/i;
+  if(!local.test(loc)&&!/helt på distans|100\s*%\s*(?:på )?distans|var som helst i sverige|fully remote|placeringsort.{0,100}stockholm|tjänstgöringsställe.{0,100}stockholm/i.test(text))return false;
+  const section = text.match(/(?:^|\n)\s*(?:kvalifikationer|din bakgrund|din profil|vem söker vi|vi söker dig som har|vi söker dig som|kravprofil|krav:)[\s\S]{0,3500}/i)?.[0]||"";
+  const required = section.split(/(?:^|\n)\s*(?:det är meriterande|meriterande|följande är meriterande|vi ser gärna|vi ser det som meriterande|dina egenskaper|om arbetsplatsen)/i)[0];
+  const broad = /statsvetenskap|samhällsvetenskap|kommunikationsvetenskap|samhällsinriktning|samhällsvetenskaplig|politisk[t]? styrd|offentlig förvaltning/i;
+  const narrow = /juristexamen|socionomexamen|doktorsexamen|legitimation som|civilingenjörsexamen|sjuksköterskeexamen|läkarexamen|veterinärexamen|(?:examen|utbildning).{0,100}(?:datateknik|systemvetenskap|datavetenskap|toxikologi|biomedicin|elkraft)|(?:erfarenhet|kunskap).{0,100}(?:kubernetes|openshift|sql och|it-projektledning|byggprojekt|elteknik|nätverksarkitektur|programmering|entreprenadjuridik)/i;
+  if(narrow.test(required)&&!broad.test(required))return false;
+  const domain=/statsvetenskap|samhällsvetenskap|politisk[ta]? (?:styrd|organisation|process|beslut|ledning)|offentlig (?:förvaltning|styrning|sektor)|kommunal förvaltning|regeringsuppdrag|remiss(?:var|er)|policy(?:arbete|analys|utveckling)|public affairs|intressepolitik|opinionsbildning|civilsamhäll|föreningsliv|ideell(?:a|t)? (?:organisation|sektor|verksamhet|engagemang)|demokrati|folkbildning|kulturpolitik|kulturförvaltning|kulturverksamhet|utbildningspolitik|skolväsendet|hållbarhetsstrateg|klimatpolitik|miljöpolitik|samhällsutveckling|verksamhetsstyrning|nämnd(?:arbete|ärend|administration)|kommunledning|ledningsstöd|beredning av ärenden/i;
+  const work=/utredningsarbete|utredningar|handlägga|beslutsunderlag|ta fram underlag|bereda ärenden|analysera|samordna|samverkan|verksamhetsutveckling|strategiskt|projektledning|påverkansarbete|kommunikationsarbete|kommunikationsstrategi|pressarbete|medierelationer|opinionsbildning|leda utveckling|ledarskap|personalansvar/i;
+  const strong=/public affairs|policy|intressepolit|opinions|politiskt sakkunnig|föreningssamordn|förbundssekreter|generalsekreter|kanslichef|chefssekreter|kommunikationsstrateg|pressansvar|presschef/i;
+  const body=text.slice(0,6000);
+  return work.test(body)&&(strong.test(title)||domain.test(body));
+}
+
 export async function scanJobTechSource(source, day, read, terms = searchTerms) {
   const linked = source.id === "offentliga-jobb";
   const endpoint = linked ? "https://links.api.jobtechdev.se/joblinks" :
@@ -579,7 +597,7 @@ export async function scanJobTechSource(source, day, read, terms = searchTerms) 
         throw new Error("JobTechs sökresultat kunde inte läsas fullständigt för " + term);
       for (const ad of response.hits) {
         const job = parseJobTechHit(ad, source, remote && !linked);
-        if (job && (!job.deadline || job.deadline >= day) && matchesWatchProfile(job))
+        if (job && (!job.deadline || job.deadline >= day) && matchesWatchProfile(job) && (linked || qualifiedWatchJob(job)))
           found.push(job);
       }
       if (offset + response.hits.length >= total) break;
@@ -592,9 +610,139 @@ export async function scanJobTechSource(source, day, read, terms = searchTerms) 
   return [...unique.values()];
 }
 
+// Offentliga Jobb has a public county listing with ASP.NET pagination.
+// Read the displayed rows, not a third-party index that may omit the site.
+const offentligListingUrl = "https://www.offentligajobb.se/lediga-jobb/stockholms-l%C3%A4n";
+function offentligAdUrl(raw) {
+  try {
+    const url = new URL(raw, offentligListingUrl);
+    if (url.protocol === "https:" && url.hostname === "www.offentligajobb.se" &&
+        !url.username && !url.password && !url.port &&
+        (/^\/jobad\/[^/]+\/?$/iu.test(url.pathname) ||
+         (/^\/Public\/AssignmentView\.aspx$/iu.test(url.pathname) && url.searchParams.has("RemoteId")))) {
+      url.hash = "";
+      return url.href;
+    }
+  } catch {}
+}
+export function parseOffentligaListing(html) {
+  const $ = load(html);
+  const jobs = [];
+  let rows = 0;
+  let missingLinks = 0;
+  $("tr").each((_, tr) => {
+    const cells = $(tr).children("td");
+    if (cells.length < 4) return;
+    const dates = cells.toArray().map(td => clean($(td).text())).filter(value => /^\d{4}-\d{2}-\d{2}$/u.test(value));
+    if (dates.length < 2) return;
+    const organization = clean(cells.eq(0).text());
+    const titleCell = cells.eq(1);
+    const heading = titleCell.find("h1,h2,h3,h4,strong,b,.title,.job-title,a").toArray().find(el => clean($(el).text()).length > 2);
+    const raw = heading ? clean($(heading).text()) : (htmlText(titleCell.html()).split("\n").find(Boolean) || "").trim();
+    const role = clean(raw);
+    if (!role || !organization) return;
+    rows++;
+    const summary = clean(htmlText(titleCell.html()), 420);
+    const job = { role, organization, location: "Stockholms län", deadline: date(dates.at(-1)), summary, sourceId: "offentliga-jobb" };
+    if (!matchesWatchProfile(job)) return;
+    const titleHtml = titleCell.html() || "";
+    const attrs = [$(tr).attr("onclick"), titleCell.attr("onclick"), ...titleCell.find("*").toArray().flatMap(el => Object.values($(el).attr() || {}))].filter(Boolean).join(" ");
+    const links = [...titleCell.find("a[href]").toArray().map(el => $(el).attr("href")), ...[titleHtml, attrs].flatMap(value => [...value.matchAll(/(?:https:\/\/www\.offentligajobb\.se)?\/jobad\/[^\s"'<>),;]+/giu)].map(m=>m[0]))];
+    let url = links.map(offentligAdUrl).find(Boolean);
+    if (!url) {
+      // The title cell can be a JavaScript link. Accept only one unambiguous
+      // GUID associated with that cell; verify the destination title below.
+      const ids = [...new Set((titleHtml + " " + attrs).match(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/giu) || [])];
+      if (ids.length === 1) url = offentligAdUrl("/jobad/" + ids[0]);
+    }
+    if (!url) missingLinks++;
+    jobs.push({ ...job, url: url || "", row: rows - 1 });
+  });
+  return { jobs, rows, missingLinks };
+}
+export function parseOffentligaAdvertisement(html, job) {
+  const $ = load(html);
+  let structured;
+  for (const script of $('script[type="application/ld+json"]').toArray()) {
+    try {
+      const parsed = JSON.parse($(script).text());
+      structured = (Array.isArray(parsed) ? parsed : parsed["@graph"] || [parsed]).find(x => x["@type"] === "JobPosting");
+      if (structured) break;
+    } catch {}
+  }
+  const titles = [structured?.title, $("h1").first().text(), $("h2").first().text(), $("title").text()].filter(Boolean).map(normalize);
+  if (!titles.some(title => title.includes(normalize(job.role)))) throw new Error("Offentliga Jobbs annonsrubrik stämmer inte med listan.");
+  const body = $("main").length ? $("main").first().clone() : $("body").clone();
+  body.find("nav,header,footer,aside,.breadcrumb").remove();
+  const content = structured?.description ? htmlText(structured.description) : htmlText(body.html());
+  if (content.length < 180) throw new Error("Offentliga Jobbs annonstext saknas.");
+  const application = $("a[href]").toArray().find(el => /^(?:ansök(?: nu| här| till tjänsten)?|sök jobbet)$/iu.test(clean($(el).text())));
+  const applicationUrl = safeApplicationUrl(application ? $(application).attr("href") : "", job.url);
+  const deadline = structured?.validThrough ? date(String(structured.validThrough).slice(0,10)) : job.deadline;
+  const { row, ...saved } = job;
+  return { ...saved, deadline, text: content, summary: clean(content,420), ...(applicationUrl ? {applicationUrl} : {}) };
+}
+async function scanOffentligaDirect(source, day) {
+  const { chromium } = await import("@playwright/test");
+  const browser = await chromium.launch({headless:true});
+  try {
+    const page = await browser.newPage({locale:"sv-SE"});
+    await page.goto(offentligListingUrl,{waitUntil:"domcontentloaded",timeout:45000});
+    const collected = [];
+    const signatures = new Set();
+    for(let n=1;n<=50;n++) {
+      await page.waitForFunction(() => Array.from(document.querySelectorAll("tr")).some(tr => /\d{4}-\d{2}-\d{2}/.test(tr.innerText)),{},{timeout:20000});
+      const listing = parseOffentligaListing(await page.content());
+      if (!listing.rows) throw new Error("Offentliga Jobbs publika annonslista saknas.");
+      const id = await page.locator("tr").evaluateAll(rows=>rows.map(tr=>tr.textContent).join("|"));
+      if (signatures.has(id)) throw new Error("Offentliga Jobbs sidindelning upprepade samma sida.");
+      signatures.add(id);
+      // Where the portal uses JavaScript instead of a link, click the title
+      // cell on the public listing and capture the actual destination.
+      for (const job of listing.jobs.filter(j=>j.deadline>=day)) {
+        if (!job.url) {
+          const matching = page.locator("tr").filter({hasText:job.role}).filter({hasText:job.organization});
+          if (await matching.count() !== 1) throw new Error("Offentliga Jobbs annonslänk är tvetydig: "+job.role);
+          const title = matching.locator("td").nth(1);
+          const before=page.url();
+          const popupPromise=page.waitForEvent("popup",{timeout:8000}).catch(()=>null);
+          const navPromise=page.waitForURL(url=>url.href!==before,{timeout:8000}).then(()=>page).catch(()=>null);
+          await title.click({timeout:8000});
+          const target=await Promise.any([popupPromise.then(x=>x||Promise.reject(new Error("no popup"))),navPromise.then(x=>x||Promise.reject(new Error("no navigation")))]).catch(()=>null);
+          if (!target) throw new Error("Offentliga Jobbs annonslänk kunde inte öppnas: "+job.role);
+          await target.waitForLoadState("domcontentloaded");
+          job.url=offentligAdUrl(target.url());
+          if (!job.url) throw new Error("Offentliga Jobbs annonslänk kunde inte verifieras.");
+          if(target!==page)await target.close();
+          else {await page.goBack({waitUntil:"domcontentloaded"});await page.waitForFunction(()=>Array.from(document.querySelectorAll("tr")).some(tr=>/\d{4}-\d{2}-\d{2}/.test(tr.innerText)));}
+        }
+        collected.push(job);
+      }
+      console.log("Offentliga Jobb: sida "+n+", "+listing.rows+" rader, "+listing.jobs.length+" yrkesträffar");
+      const next = page.getByText(String(n+1),{exact:true}).filter({visible:true}).first();
+      if (!(await next.count())) {
+        if(n===50)throw new Error("Offentliga Jobbs sidgräns nåddes.");
+        break;
+      }
+      await next.click({timeout:10000});
+      await page.waitForFunction(old=>Array.from(document.querySelectorAll("tr")).map(tr=>tr.textContent).join("|")!==old,id,{timeout:20000});
+    }
+    const unique=[...new Map(collected.map(job=>[job.url,job])).values()];
+    const details=await mapLimit(unique,async job=>{
+      const detail=await browser.newPage({locale:"sv-SE"});
+      try {
+        await detail.goto(job.url,{waitUntil:"domcontentloaded",timeout:30000});
+        if (!offentligAdUrl(detail.url()))throw new Error("Offentliga Jobbs annons omdirigerades utanför den tillåtna annonsadressen.");
+        return parseOffentligaAdvertisement(await detail.content(),{...job,url:detail.url()});
+      } finally {await detail.close();}
+    });
+    return details.filter(job=>(!job.deadline||job.deadline>=day)&&qualifiedWatchJob(job));
+  } finally {await browser.close();}
+}
+
 export async function scanWatchSource(source, day, read = fetchSourcePage) {
-  if (source.id === "platsbanken" || source.id === "offentliga-jobb")
-    return scanJobTechSource(source, day, read);
+  if (source.id === "offentliga-jobb") return scanOffentligaDirect(source, day);
+  if (source.id === "platsbanken") return scanJobTechSource(source, day, read);
   if (source.id === "jobba-statligt")
     return scanStatligtSource(source, day, read);
   const first = await read(source.url);

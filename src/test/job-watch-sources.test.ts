@@ -10,6 +10,9 @@ import {
   refreshWatchFeed,
   scanWatchSource,
   parseJobTechHit,
+  qualifiedWatchJob,
+  parseOffentligaListing,
+  parseOffentligaAdvertisement,
   scanJobTechSource,
   sourceUrl,
 } from "../../scripts/job-watch-sources.mjs";
@@ -393,11 +396,12 @@ it("godtar gamla rapporter och avvisar ogiltiga källfält och länkar", () => {
 
 it("hämtar Platsbanken med fulltext och sista ansökningsdag och samlar dubbletter", async () => {
   const source = JOB_WATCH_SOURCES.find(s => s.id === "platsbanken")!;
-  const ad = { id: "31781856", headline: "Utredare", employer: {name: "Myndighet"}, workplace_address: {municipality: "Stockholm"}, application_deadline: "2027-01-05T23:59:59", description: {text: sourceText}, application_details: {url:"https://example.org/apply"} };
+  const qualifiedText = sourceText + " Vi arbetar med samhällsvetenskap och utredningsarbete inom offentlig förvaltning.";
+  const ad = { id: "31781856", headline: "Utredare", employer: {name: "Myndighet"}, workplace_address: {municipality: "Stockholm"}, application_deadline: "2027-01-05T23:59:59", description: {text: qualifiedText}, application_details: {url:"https://example.org/apply"} };
   const read = vi.fn(async () => JSON.stringify({total:{value:1}, hits:[ad]}));
   const jobs = await scanJobTechSource(source, "2026-12-15", read, ["utredare"]);
   expect(jobs).toHaveLength(1);
-  expect(jobs[0]).toMatchObject({role:"Utredare", deadline:"2027-01-05", text:sourceText, sourceId:"platsbanken", url:"https://arbetsformedlingen.se/platsbanken/annonser/31781856", applicationUrl:"https://example.org/apply"});
+  expect(jobs[0]).toMatchObject({role:"Utredare", deadline:"2027-01-05", text:qualifiedText, sourceId:"platsbanken", url:"https://arbetsformedlingen.se/platsbanken/annonser/31781856", applicationUrl:"https://example.org/apply"});
   expect(validWatchJob(jobs[0])).toBe(true);
   expect(read).toHaveBeenCalledTimes(2);
   expect(parseJobTechHit({...ad, removed:true}, source)).toBeNull();
@@ -412,4 +416,24 @@ it("hämtar endast länkar till Offentliga Jobb från JobAd Links och påstår i
   expect(result[0].text).toBeUndefined();
   expect(validWatchJob(result[0])).toBe(true);
   await expect(scanJobTechSource(source, "2026-12-15", async () => "{}", ["strateg"])).rejects.toThrow("JobTechs sökresultat");
+});
+
+
+it("skiljer policy- och utredningsarbete från tekniska specialistroller", () => {
+  const relevant = {...stockholmJob, role:"Utredare", text:"Vi arbetar med utredningar och tar fram beslutsunderlag inom offentlig förvaltning.\nKvalifikationer\nExamen inom statsvetenskap."};
+  expect(qualifiedWatchJob(relevant)).toBe(true);
+  expect(qualifiedWatchJob({...relevant, role:"Senior IT-projektledare"})).toBe(false);
+  expect(qualifiedWatchJob({...relevant, role:"Biomedicinsk analytiker"})).toBe(false);
+  expect(qualifiedWatchJob({...relevant, location:"Göteborg · Möjlig distans (sökfilter)"})).toBe(false);
+  expect(qualifiedWatchJob({...relevant, location:"Göteborg", text:relevant.text+" Arbetet sker helt på distans."})).toBe(true);
+});
+it("läser Offentliga Jobbs datum, arbetsgivare och annonslänk från listans rader", () => {
+  const listing = parseOffentligaListing('<table><tr><td>Kommunen</td><td><a href="/jobad/12345678-1234-1234-1234-123456789abc">Utredare</a><p>Om uppdraget</p></td><td></td><td>2026-12-15</td><td>2027-01-05</td></tr></table>');
+  expect(listing.rows).toBe(1);
+  expect(listing.jobs[0]).toMatchObject({role:"Utredare",organization:"Kommunen",deadline:"2027-01-05",sourceId:"offentliga-jobb"});
+  const text = sourceText+" Offentlig förvaltning, samhällsvetenskap och utredningsarbete.";
+  const detail = parseOffentligaAdvertisement('<main><h1>Utredare</h1><p>'+text+'</p></main>',listing.jobs[0]);
+  expect(detail.text).toContain(text);
+  expect(validWatchJob(detail)).toBe(true);
+  expect(()=>parseOffentligaAdvertisement('<main><h1>Annat jobb</h1><p>'+text+'</p></main>',listing.jobs[0])).toThrow("annonsrubrik");
 });
