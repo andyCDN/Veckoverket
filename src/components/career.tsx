@@ -869,7 +869,7 @@ export function CareerView({
           detailedApplication
             ? `Ansökan · ${detailedApplication.role} · ${detailedApplication.organization}`
             : tab === "watch"
-              ? "Hitta och välj nya jobb"
+              ? "Hitta, sålla och välj nya jobb"
               : tab === "report"
                 ? "Underlag till Arbetsförmedlingen"
                 : tab === "deadlines"
@@ -969,6 +969,9 @@ export function CareerView({
           jobSearch={data.jobSearch}
           applications={applications}
           dismissedUrls={data.dismissedJobUrls ?? []}
+          onShortlist={(job) =>
+            onChange(decideWatchJob(data, job, { kind: "shortlisted" }), data)
+          }
           onDismiss={(job) =>
             onChange(decideWatchJob(data, job, { kind: "dismissed" }), data)
           }
