@@ -127,6 +127,9 @@ export function useJobNavigation(
       lastId: null,
       scrolls: {},
     };
+    if (enabled && !initialId && (initialTab === "watch" || initialTab === "shortlist")) {
+      return { ...state, tab: "watch", watchView: initialTab === "shortlist" ? "shortlist" : "review", detailId: null, returnTo: undefined };
+    }
     return initialId
       ? {
           ...state,
