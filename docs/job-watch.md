@@ -22,11 +22,11 @@ Tillfälliga nätavbrott, timeout och HTTP 5xx får högst tre försök med en r
 
 ## I appen
 
-Jobbspaningen börjar med högst åtta **Prioriterade** jobb. Titelträffen måste ha stöd i fullständig annonstext: relevanta arbetsuppgifter, en känd placering och urskiljbara krav. Ett kort förklarar varför jobbet lyfts fram, visar ett utdrag ur arbetsbeskrivningen och erbjuder **Utvalda krav ur annonsen**, med angivna krav och meriterande erfarenheter åtskilda. Likvärdiga utbildnings- och erfarenhetsalternativ bevaras i utdragen.
+Jobbspaningen börjar med högst åtta **Sålla** jobb. Titelträffen måste ha stöd i fullständig annonstext: relevanta arbetsuppgifter, en känd placering och urskiljbara krav. Ett kort förklarar varför jobbet lyfts fram, visar ett utdrag ur arbetsbeskrivningen och erbjuder **Utvalda krav ur annonsen**, med angivna krav och meriterande erfarenheter åtskilda. Likvärdiga utbildnings- och erfarenhetsalternativ bevaras i utdragen.
 
 Specialistroller och uttryckliga specialistkrav prövas före generell titelmatchning. Teknisk kommunikation, forskarroller och exempelvis krav på fysik- eller juridikutbildning ger inte automatiskt en rekommendation för policy-/kommunikationsurvalet. En meriterande specialistexamen behandlas inte som ett obligatoriskt krav. Arbetsgivarens namn är inte en yrkesroll: delsträngen `kansli` i Regeringskansliet räcker inte längre för insamling.
 
-**Att granska** visar hela det kvarvarande urvalet, inklusive jobb som behöver kompletterat underlag eller närmare granskning. Jobb som tydligt gäller en annan yrkesinriktning eller ligger utanför Stockholmsområdet utan angivet distansarbete sorteras automatiskt till **Bortsorterade**. Där visas orsaken och originalannonsen; **Intressant** kan fortfarande väljas manuellt och flyttar annonsen till **Mitt urval**. Tydliga yrkestitlar som sjuksköterska eller systemutvecklare kan sorteras bort även när fulltext saknas. Policy- och kommunikationsroller sorteras inte bort enbart för att ämnet eller målgruppen gäller forskning eller teknik.
+**Sålla** visar hela det kvarvarande urvalet, inklusive jobb som behöver kompletterat underlag eller närmare granskning. Jobb som tydligt gäller en annan yrkesinriktning eller ligger utanför Stockholmsområdet utan angivet distansarbete sorteras automatiskt till **Bortsorterade**. Där visas orsaken och originalannonsen; **Intressant** kan fortfarande väljas manuellt och flyttar annonsen till **Mitt urval**. Tydliga yrkestitlar som sjuksköterska eller systemutvecklare kan sorteras bort även när fulltext saknas. Policy- och kommunikationsroller sorteras inte bort enbart för att ämnet eller målgruppen gäller forskning eller teknik.
 
 Uttryckligt helt distansarbete gör att ett relevant jobb kan behållas oavsett arbetsgivarens ort. Oklara distansvillkor lämnas för granskning. Sorteringen görs om när annonsunderlag eller privata kravbedömningar ändras och skriver inga automatiska bortval. Att byta visning ändrar inga ansökningar eller bortval. Ett manuellt bortvalt eller sparat jobb lämnar listan och ger plats för nästa granskade träff.
 
@@ -36,7 +36,7 @@ Granskningen använder förklarbara regler på annonsinnehållet. Prioritering b
 
 **Jobb → Jobbspaning → Källor och sökurval** visar källorna, sökurvalet och respektive källas senaste kontroll. **Uppdatera** hämtar den senaste rapporten; knappen startar inte en ny genomsökning av externa sajter.
 
-Samma titel, organisation och sista ansökningsdag från flera källor visas som ett annonskort, med källänkarna kvar. Befintliga sparade eller bortvalda källänkar döljer även motsvarande kort. **Ta vidare** sparar ett nytt jobb med fullständigt annonsunderlag direkt som utkast och öppnar nästa steg. Möjliga dubbletter och ofullständiga underlag öppnas först för granskning. Den separat lästa ansökningslänken följer med till ansökningsflödet. Kalendern ändras inte.
+Samma titel, organisation och sista ansökningsdag från flera källor visas som ett annonskort, med källänkarna kvar. Befintliga sparade eller bortvalda källänkar döljer även motsvarande kort. **Påbörja ansökan** sparar ett nytt jobb med fullständigt annonsunderlag direkt som utkast och öppnar nästa steg. Möjliga dubbletter och ofullständiga underlag öppnas först för granskning. Den separat lästa ansökningslänken följer med till ansökningsflödet. Kalendern ändras inte.
 
 ## Bedöm senare och bortval
 
@@ -72,6 +72,8 @@ Intervjuer räknas när de är markerade som genomförda, med kalenderns mötesd
 
 Sökta jobb och genomförda intervjuer är förvalda. Övriga aktiviteter granskas och väljs av användaren. Valen sparas per konto i `jobSearch.activityReportChoices`; vald månad och navigation sparas i kontots separata navigeringslagring. **Kopiera underlag** ger ett läsbart textunderlag och visar markerbar text om urklippet inte är tillgängligt. CSV innehåller datum, typ, tjänst/aktivitet, organisation, arbetsort och annonslänk, med svensk avgränsare och UTF-8. Citattecken och kalkylbladsformler hanteras i exporten. Privata anteckningar, intervjuutfall och CV-text ingår inte. Aktiviteter utanför Veckoverket kompletteras direkt hos Arbetsförmedlingen.
 
-## Manuellt urval
+## Sålla och välj
 
-Markera **Intressant**, **Bedöm senare** eller **Ointressant** bland träffarna. Intressanta jobb samlas i **Mitt urval**, sparat i privata jobbdata. Där kan du återföra jobbet till träffarna eller välja **Ta vidare** för att skapa ett utkast. En annons som försvinner från flödet finns kvar i urvalet med grunduppgifter och länk; passerad deadline hindrar att den tas vidare direkt.
+Sålla visar ett jobb i taget och omfattar hela det automatiskt matchade urvalet. Markera **Intressant** eller **Ointressant** och gå direkt till nästa annons. Ej bedömda jobb ligger kvar. Tidigare uppskjutna jobb återgår till kön när de finns i flödet, och saknade tidigare uppskjutna jobb kan återfinnas separat. Välj visar det manuella urvalet och låter dig flytta jobb upp eller ned. Ordningen sparas privat. Först **Påbörja ansökan** skapar ett utkast.
+
+Uppföljningsförslaget baseras på den sparade sista ansökningsdagen från annonsen: sju dagar efter, tidigast idag. Om datum saknas föreslås en vecka från idag. Det går alltid att ändra eller avstå från bevakningen. Befintliga uppföljningsdatum ändras inte automatiskt.
