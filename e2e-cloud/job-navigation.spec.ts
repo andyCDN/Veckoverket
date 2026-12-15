@@ -279,3 +279,24 @@ for (const width of [1440, 390]) {
     expect(f.errors).toEqual([]);
   });
 }
+
+test("arbetsflödet leder till rätt arbetskö och bevarar arbetssteget", async ({ page }) => {
+  const { f } = await setup(page, 390);
+  const workflow = list(page).getByRole("region", { name: "Jobbsökandets arbetsflöde" });
+  await workflow.getByRole("button", { name: /^2\. Förbered och sök/ }).click();
+  await expect(list(page).getByLabel("Typ av nästa steg")).toHaveValue("draft");
+  await page.reload();
+  await navigateTo(page, "Jobb");
+  await expect(list(page).getByLabel("Typ av nästa steg")).toHaveValue("draft");
+  await workflow.getByRole("button", { name: /^3\. Följ upp/ }).click();
+  await expect(list(page).getByLabel("Typ av nästa steg")).toHaveValue("followup");
+  await workflow.getByRole("button", { name: /^Bevaka svar/ }).click();
+  await expect(list(page).getByRole("button", { name: /^Väntar på svar/ })).toHaveAttribute("aria-pressed", "true");
+  await workflow.getByRole("button", { name: /^1\. Hitta och bedöm/ }).click();
+  await assertNavigation(page, "Jobbspaning");
+  await navigation(page).getByRole("button", { name: "Mina jobb", exact: true }).click();
+  await workflow.getByRole("button", { name: /^4\. Rapportera/ }).click();
+  await assertNavigation(page, "Rapportunderlag");
+  expect(f.writes).toHaveLength(0);
+  expect(f.errors).toEqual([]);
+});
