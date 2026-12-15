@@ -1056,6 +1056,8 @@ export function CareerView({
             data={data}
             lane={jobLane}
             onLane={setJobLane}
+            onWatch={() => setTab("watch")}
+            onReport={() => setTab("report")}
             query={query}
             onQuery={setQuery}
             onAdd={() => {
