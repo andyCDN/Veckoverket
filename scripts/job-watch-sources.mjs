@@ -4,13 +4,14 @@ import { JOB_WATCH_SOURCES } from "../src/lib/job-watch-config.ts";
 export { JOB_WATCH_SOURCES };
 const normalize = (value) => value.normalize("NFKC").toLocaleLowerCase("sv-SE");
 const rolePattern =
-  /utred|handlägg|sakkunn|strateg|projektled|projektchef|projektansvar|projektkoord|samordn|verksamhetsutveckl|organisationsutveckl|utvecklingsled|kommunikat|kommunikation|pressansvar|presschef|public affairs|opinions|påverkan|intressepolit|policy|politiskt|kansli(?:chef|samordn|handlägg|sekreter)|generalsekreter|förbundssekreter|förbundschef|verksamhetschef|enhetschef|avdelningschef|förvaltningschef|insaml|fundrais|chefssekreter/iu;
+  /analytiker|policy|utred|handlägg|sakkunn|strateg|projektled|projektchef|projektansvar|projektkoord|samordn|verksamhetsutveckl|organisationsutveckl|utvecklingsled|kommunikat|kommunikation|pressansvar|presschef|public affairs|opinions|påverkan|intressepolit|policy|politiskt|kansli(?:chef|samordn|handlägg|sekreter)|generalsekreter|förbundssekreter|förbundschef|verksamhetschef|enhetschef|avdelningschef|förvaltningschef|insaml|fundrais|chefssekreter/iu;
 const specialistPattern =
   /sjuksköter|undersköter|socialsekreter|socionom|biståndshandlägg|hemtjänst|vård|omsorgsboende|gruppbostad|servicehus|\blss\b|förskol|\brektor\b/iu;
 const locationPattern =
   /stockholm|sundbyberg|solna|nacka|huddinge|haninge|tyresö|täby|danderyd|lidingö|sollentuna|järfälla|botkyrka|södertälje|salem|vaxholm|värmdö|vallentuna|upplands|sigtuna|nynäshamn|norrtälje|ekerö|österåker|bromma|farsta|kista|hägersten|älvsjö|skarpnäck|skärholmen|vällingby|hässelby|spånga|enskede|distans|remote|flexibelt|hela sverige|ej specificerad/iu;
 
 const adPaths = {
+  "platsbanken": /^\/platsbanken\/annonser\/[1-9]\d{0,23}\/?$/u,
   "ideella-jobb": /^\/jobs\/[^/]+\/?$/u,
   "stockholms-stad": /^\/lediga-jobb\/platsannonser\/[^/]+\/?$/u,
   "jobba-statligt": /^\/jobb\/\d{4}\/[a-z]+\/\d{2,4}\/[^/]+\/?$/iu,
@@ -456,7 +457,8 @@ export async function fetchSourcePage(
   const source = JOB_WATCH_SOURCES.find((s) => sourceUrl(url, s));
   const jobTech =
     /^https:\/\/jobsearch\.api\.jobtechdev\.se\/ad\/[1-9]\d{0,23}$/u.test(url);
-  if (!source && !jobTech) throw new Error("Okänd annonskälla.");
+  const searchApi = /^https:\/\/(?:jobsearch\.api\.jobtechdev\.se\/search|links\.api\.jobtechdev\.se\/joblinks)\?/u.test(url);
+  if (!source && !jobTech && !searchApi) throw new Error("Okänd annonskälla.");
   for (let attempt = 0; ; attempt++) {
     try {
       const response = await fetch(url, {
@@ -493,7 +495,104 @@ export async function fetchSourcePage(
   }
 }
 
+// Search the public JobTech APIs by relevant professional terms; page through
+// each search. JobAd Links only supplies excerpts: always retain the original link.
+const searchTerms = [
+  "utredare", "handläggare", "strateg", "analytiker", "sakkunnig",
+  "projektledare", "projektchef", "samordnare", "verksamhetsutvecklare",
+  "organisationsutvecklare", "kommunikatör", "kommunikationsstrateg",
+  "public affairs", "policy", "påverkansarbete", "kanslichef",
+  "generalsekreterare", "förbundssekreterare", "verksamhetschef",
+  "enhetschef", "avdelningschef", "chefssekreterare",
+];
+const stockholmRegion = "CifL_Rzy_Mku";
+
+function safeOriginalOffentlig(ad) {
+  const values = [ad.url, ad.webpage_url,
+    ...(Array.isArray(ad.source_links) ? ad.source_links.map(link =>
+      typeof link === "string" ? link : link?.url) : [])];
+  for (const raw of values) {
+    try {
+      const url = new URL(raw);
+      if (url.protocol === "https:" &&
+          ["www.offentligajobb.se", "offentligajobb.se"].includes(url.hostname) &&
+          !url.username && !url.password && !url.port &&
+          !["/", "/lediga-jobb/", "/lediga-jobb", "/Public/Search.aspx"].includes(url.pathname) &&
+          url.href.length <= 2048) {
+        url.hash = "";
+        return url.href;
+      }
+    } catch {}
+  }
+}
+
+export function parseJobTechHit(ad, source, remote = false) {
+  if (!ad || typeof ad !== "object" || ad.removed === true) return null;
+  const linked = source.id === "offentliga-jobb";
+  const url = linked ? safeOriginalOffentlig(ad) :
+    /^[1-9]\d{0,23}$/u.test(String(ad.id)) ?
+      "https://arbetsformedlingen.se/platsbanken/annonser/" + ad.id : undefined;
+  if (!url) return null;
+  const address = ad.workplace_address ?? {};
+  const role = clean(ad.headline ?? ad.title);
+  const organization = clean(ad.employer?.name || ad.employer?.workplace ||
+    (typeof ad.employer === "string" ? ad.employer : "") || ad.employer_name);
+  const location = clean([address.municipality || address.city || address.region ||
+    (typeof ad.location === "string" ? ad.location : ""), remote ? "Distans (sökfilter)" : ""].filter(Boolean).join(" · "));
+  const text = typeof ad.description?.text === "string" ? ad.description.text.trim().slice(0, 60000) :
+    typeof ad.description === "string" ? ad.description.trim().slice(0, 60000) :
+    htmlText(ad.description?.text_formatted);
+  const deadline = ad.application_deadline ? date(String(ad.application_deadline)) : "";
+  if (!role || !organization || !location) return null;
+  const applicationUrl = linked ? undefined : safeApplicationUrl(ad.application_details?.url, url);
+  return {
+    role, organization, url, location, deadline, sourceId: source.id,
+    summary: clean(text, 420),
+    ...(!linked && text ? { text } : {}),
+    ...(applicationUrl ? { applicationUrl } : {}),
+  };
+}
+
+export async function scanJobTechSource(source, day, read, terms = searchTerms) {
+  const linked = source.id === "offentliga-jobb";
+  const endpoint = linked ? "https://links.api.jobtechdev.se/joblinks" :
+    "https://jobsearch.api.jobtechdev.se/search";
+  const searches = terms.flatMap(term => [
+    { term, remote: false },
+    { term, remote: true },
+  ]);
+  const results = await mapLimit(searches, async ({term, remote}) => {
+    const found = [];
+    const params = new URLSearchParams({
+      q: linked && remote ? term + " distans" : term,
+      limit: "100",
+      sort: "pubdate-desc",
+    });
+    if (!remote) params.set("region", stockholmRegion);
+    else if (!linked) params.set("remote", "true");
+    for (let offset = 0; offset <= 2000; offset += 100) {
+      params.set("offset", String(offset));
+      const response = JSON.parse(await read(endpoint + "?" + params));
+      const total = response.total?.value ?? response.total;
+      if (!Array.isArray(response.hits) || !Number.isInteger(total) || total < 0 ||
+          total > 2100 || (offset < total && !response.hits.length))
+        throw new Error("JobTechs sökresultat kunde inte läsas fullständigt för " + term);
+      for (const ad of response.hits) {
+        const job = parseJobTechHit(ad, source, remote && !linked);
+        if (job && (!job.deadline || job.deadline >= day) && matchesWatchProfile(job))
+          found.push(job);
+      }
+      if (offset + response.hits.length >= total) break;
+      if (response.hits.length !== 100) throw new Error("Ofullständig JobTech-sida.");
+    }
+    return found;
+  });
+  return [...new Map(results.flat().map(job => [job.url, job])).values()];
+}
+
 export async function scanWatchSource(source, day, read = fetchSourcePage) {
+  if (source.id === "platsbanken" || source.id === "offentliga-jobb")
+    return scanJobTechSource(source, day, read);
   if (source.id === "jobba-statligt")
     return scanStatligtSource(source, day, read);
   const first = await read(source.url);
