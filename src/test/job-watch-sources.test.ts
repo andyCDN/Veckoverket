@@ -9,6 +9,8 @@ import {
   parseWatchAdvertisement,
   refreshWatchFeed,
   scanWatchSource,
+  parseJobTechHit,
+  scanJobTechSource,
   sourceUrl,
 } from "../../scripts/job-watch-sources.mjs";
 import { JOB_WATCH_SOURCES, type JobWatchFeed } from "../lib/job-watch-config";
@@ -386,4 +388,28 @@ it("godtar gamla rapporter och avvisar ogiltiga källfält och länkar", () => {
       sources: [null, { id: "ideella-jobb", checkedAt: "bad" }],
     }).sources,
   ).toEqual([]);
+});
+
+
+it("hämtar Platsbanken med fulltext och sista ansökningsdag och samlar dubbletter", async () => {
+  const source = JOB_WATCH_SOURCES.find(s => s.id === "platsbanken")!;
+  const ad = { id: "31781856", headline: "Utredare", employer: {name: "Myndighet"}, workplace_address: {municipality: "Stockholm"}, application_deadline: "2027-01-05T23:59:59", description: {text: sourceText}, application_details: {url:"https://example.org/apply"} };
+  const read = vi.fn(async () => JSON.stringify({total:{value:1}, hits:[ad]}));
+  const jobs = await scanJobTechSource(source, "2026-12-15", read, ["utredare"]);
+  expect(jobs).toHaveLength(1);
+  expect(jobs[0]).toMatchObject({role:"Utredare", deadline:"2027-01-05", text:sourceText, sourceId:"platsbanken", url:"https://arbetsformedlingen.se/platsbanken/annonser/31781856", applicationUrl:"https://example.org/apply"});
+  expect(validWatchJob(jobs[0])).toBe(true);
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(parseJobTechHit({...ad, removed:true}, source)).toBeNull();
+});
+
+it("hämtar endast länkar till Offentliga Jobb från JobAd Links och påstår inte att utdrag är fulltext", async () => {
+  const source = JOB_WATCH_SOURCES.find(s => s.id === "offentliga-jobb")!;
+  const ad = {headline:"Strateg", employer:{name:"Kommunen"}, workplace_address:{municipality:"Solna"}, source_links:[{url:"https://www.offentligajobb.se/annons/test"}], description:{text:"Kort utdrag"}};
+  const result = await scanJobTechSource(source, "2026-12-15", async () => JSON.stringify({total:{value:2}, hits:[ad,{...ad,source_links:[{url:"https://example.org/annons"}]}]}), ["strateg"]);
+  expect(result).toHaveLength(1);
+  expect(result[0]).toMatchObject({sourceId:"offentliga-jobb",summary:"Kort utdrag",deadline:"",url:ad.source_links[0].url});
+  expect(result[0].text).toBeUndefined();
+  expect(validWatchJob(result[0])).toBe(true);
+  await expect(scanJobTechSource(source, "2026-12-15", async () => "{}", ["strateg"])).rejects.toThrow("JobTechs sökresultat");
 });
