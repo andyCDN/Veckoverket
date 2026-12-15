@@ -236,7 +236,7 @@ it("tillåter endast portalens annonser och det exakta publika ad-API:et utan ko
   const fetcher = vi.fn().mockResolvedValue(new Response("{}"));
   vi.stubGlobal("fetch", fetcher);
   for (const url of [
-    "https://jobsearch.api.jobtechdev.se/search?q=test",
+    "https://jobsearch.api.jobtechdev.se/unapproved?q=test",
     "https://jobsearch.api.jobtechdev.se.evil.test/ad/31781856",
     "https://user:secret@jobsearch.api.jobtechdev.se/ad/31781856",
   ])
