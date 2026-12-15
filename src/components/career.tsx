@@ -125,7 +125,7 @@ type Props = {
   onSessionStart?: (applicationId: string, session: JobSessionRef) => void;
   onWeek: () => void;
   initialActionId?: string;
-  initialTab?: "actions";
+  initialTab?: "actions" | "watch" | "shortlist";
   initialRecord?: {
     kind: "application" | "contact";
     id: string;
