@@ -40,7 +40,7 @@ const detail = (page: Page) =>
 const watch = (page: Page) =>
   page.getByRole("region", { name: "Jobbspaning", exact: true });
 async function openWatch(page: Page) {
-  await page.getByRole("button", { name: "Jobbspaning", exact: true }).click();
+  await page.getByRole("button", { name: /^Sålla(?: \(|$)/ }).click();
 }
 async function noOverflow(page: Page) {
   expect(
@@ -66,7 +66,7 @@ for (const width of [1440, 390]) {
         .getByRole("button", { name: "Välj till veckan", exact: true })
         .click();
     const focus = jobList(page).getByRole("region", {
-      name: "Veckans val",
+      name: "Veckoprioritering",
       exact: true,
     });
     await focus.scrollIntoViewIfNeeded();
@@ -99,6 +99,7 @@ for (const width of [1440, 390]) {
       name: "Politiskt sakkunnig · Förbundet",
       exact: true,
     });
+    await card.getByText("Visa krav och detaljer", {exact: true}).click();
     await card.locator(".job-cv-comparison > summary").click();
     await expect(card.locator(".job-requirement").first()).toContainText(
       "Behöver kontrolleras",
@@ -138,7 +139,7 @@ for (const width of [1440, 390]) {
     const data = applicationFlowFixture(),
       f = await setup(page, width, data);
     const list = jobList(page),
-      focus = list.getByRole("region", { name: "Veckans val", exact: true });
+      focus = list.getByRole("region", { name: "Veckoprioritering", exact: true });
     for (const name of [
       "Utredare · Kommunen",
       "Analytiker · Stadshuset",
@@ -149,9 +150,8 @@ for (const width of [1440, 390]) {
         .getByRole("button", { name: "Välj till veckan", exact: true })
         .click();
     }
-    await expect(focus).toContainText("3 av 3 jobb valda");
-    await expect(focus.getByRole("listitem")).toHaveCount(3);
-    await expect(focus).toContainText("Anpassa CV");
+    await expect(focus).toContainText("3 av 3 prioriterade");
+    await expect(list.getByRole("button", {name: "Vald denna vecka", exact: true})).toHaveCount(3);
     await list.getByRole("button", { name: /^Väntar på svar/ }).click();
     await expect(
       list
@@ -161,11 +161,11 @@ for (const width of [1440, 390]) {
     await focus
       .getByRole("button", { name: "Nästa valvecka", exact: true })
       .click();
-    await expect(focus).toContainText("0 av 3 jobb valda");
+    await expect(focus).toContainText("0 av 3 prioriterade");
     await focus
       .getByRole("button", { name: "Föregående valvecka", exact: true })
       .click();
-    await expect(focus).toContainText("3 av 3 jobb valda");
+    await expect(focus).toContainText("3 av 3 prioriterade");
     await expect
       .poll(
         () =>
@@ -176,8 +176,8 @@ for (const width of [1440, 390]) {
     await page.reload();
     await navigateTo(page, "Jobb");
     await expect(
-      jobList(page).getByRole("region", { name: "Veckans val", exact: true }),
-    ).toContainText("3 av 3 jobb valda");
+      jobList(page).getByRole("region", { name: "Veckoprioritering", exact: true }),
+    ).toContainText("3 av 3 prioriterade");
     expect(f.documents.get(userA)!.data.weeks).toEqual(data.weeks);
     expect(f.documents.get(userA)!.data.applications).toEqual(
       data.applications,
@@ -240,7 +240,7 @@ for (const width of [1440, 390]) {
     expect(f.errors).toEqual([]);
   });
 
-  test(`bedöm senare återkommer på vald dag och ta vidare sparar utkast direkt ${width}`, async ({
+  test(`sållning sparar urval utan utkast och går direkt till nästa annons ${width}`, async ({
     page,
   }) => {
     const data = applicationFlowFixture(),
@@ -250,40 +250,16 @@ for (const width of [1440, 390]) {
       name: "Politiskt sakkunnig · Förbundet",
       exact: true,
     });
-    await first
-      .getByRole("button", { name: "Bedöm senare", exact: true })
-      .click();
-    const dialog = page.getByRole("dialog", {
-      name: "Bedöm jobbet senare",
-      exact: true,
-    });
-    await dialog
-      .getByLabel("Bedöm igen den", { exact: true })
-      .fill("2026-11-25");
-    await dialog
-      .getByRole("button", { name: "Spara återkomstdatum", exact: true })
-      .click();
-    await expect(first).toHaveCount(0);
-    await expect(watch(page)).toContainText("Bedöm senare (1)");
-    await expect
-      .poll(
-        () => f.documents.get(userA)!.data.jobSearch?.decisions?.[0].revisitOn,
-      )
-      .toBe("2026-11-25");
-    await page.reload();
-    await navigateTo(page, "Jobb");
-    await expect(first).toHaveCount(0);
-    await page.clock.setFixedTime(new Date("2026-11-25T08:00:00Z"));
-    await page.reload();
-    await navigateTo(page, "Jobb");
-    await expect(first).toContainText("Dags att bedöma igen");
+    await expect(watch(page).getByRole("article")).toHaveCount(1);
     await first.getByRole("button", { name: "Intressant", exact: true }).click();
     await expect.poll(() => f.documents.get(userA)!.data.jobSearch?.decisions?.[0].kind).toBe("shortlisted");
     expect(f.documents.get(userA)!.data.applications).toEqual(data.applications);
+    await expect(first).toHaveCount(0);
+    await expect(watch(page).getByRole("article")).toHaveCount(1);
     await page.reload();
     await navigateTo(page, "Jobb");
-    await page.getByRole("region", { name: "Jobbspaning", exact: true }).getByRole("button", { name: /^Mitt urval/ }).click();
-    await first.getByRole("button", { name: "Ta vidare", exact: true }).click();
+    await page.getByRole("navigation", { name: "Navigering i jobbvyn", exact: true }).getByRole("button", { name: /^Välj \(/ }).click();
+    await first.getByRole("button", { name: "Påbörja ansökan", exact: true }).click();
     await expect(detail(page)).toContainText("Politiskt sakkunnig · Förbundet");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect
@@ -309,6 +285,7 @@ for (const width of [1440, 390]) {
       name: "Politiskt sakkunnig · Förbundet",
       exact: true,
     });
+    await card.getByText("Visa krav och detaljer", {exact: true}).click();
     await card.getByText("Jämför krav med ditt CV", { exact: true }).click();
     await expect(card).toContainText("CV-underlag saknas");
     await card
@@ -346,6 +323,7 @@ for (const width of [1440, 390]) {
       exact: true,
     });
     await expect(card).toContainText("ett angivet krav saknar stöd i CV:t");
+    await card.getByText("Visa krav och detaljer", {exact: true}).click();
     await card.locator(".job-cv-comparison > summary").click();
     await expect(card.locator(".job-requirement").first()).toContainText(
       "Stöd bekräftat i CV:t",
@@ -363,6 +341,7 @@ for (const width of [1440, 390]) {
     await watch(page)
       .getByRole("button", { name: /^Bortsorterade/ })
       .click();
+    await card.getByText("Visa krav och detaljer", {exact: true}).click();
     await card.locator(".job-cv-comparison > summary").click();
     await expect(card.locator(".job-requirement").first()).toContainText(
       "Stöd bekräftat i CV:t",
