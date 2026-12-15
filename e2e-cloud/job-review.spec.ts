@@ -241,6 +241,8 @@ for (const width of [1440, 390]) {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
+    await card.getByRole("button", { name: "Intressant", exact: true }).click();
+    await page.getByRole("region", { name: "Jobbspaning", exact: true }).getByRole("button", { name: /^Mitt urval/ }).click();
     await card.getByRole("button", { name: "Ta vidare", exact: true }).click();
     await expect(
       page.getByRole("region", { name: "Ansökans detaljer", exact: true }),
