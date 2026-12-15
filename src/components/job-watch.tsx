@@ -37,6 +37,7 @@ export function JobWatch({
   onSave,
   onShortlist,
   onOrder,
+  onCount,
   onDismiss,
   onRestore,
   jobSearch,
@@ -52,6 +53,7 @@ export function JobWatch({
   onSave: (job: JobApplication) => void;
   onShortlist: (job: JobWatchJob) => void;
   onOrder: (urls: string[]) => void;
+  onCount: (count: number) => void;
   onDismiss: (job: JobWatchJob) => void;
   onRestore: (url?: string) => void;
   jobSearch?: JobSearchData;
@@ -192,6 +194,7 @@ export function JobWatch({
   );
   const showExcluded = excludedSelected && excluded.length > 0;
   const toReview = reviewed.filter((row) => !excluded.includes(row));
+  useEffect(() => { if (!loading && feed) onCount(toReview.length); }, [loading, feed, toReview.length, onCount]);
   const queue = showExcluded ? excluded : [...returning, ...toReview.filter(row => !returning.includes(row))];
   const showing = showShortlist ? shortlist : queue.slice(0, 1);
   const current = queue[0]?.job;
@@ -207,14 +210,14 @@ export function JobWatch({
       setLastDismissed({ url: job.url, title: job.role + " · " + job.organization });
       setDecisionMessage("");
     }
-    setScreened(n => n + 1);
+    if (!showShortlist) setScreened(n => n + 1);
     setDetailsOpen(false);
   };
   useEffect(() => {
     if (showShortlist || loading || !current) return;
     const keyboard = (event: KeyboardEvent) => {
       const target = event.target;
-      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+      if (document.querySelector("[role=dialog]") || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
         (target instanceof HTMLElement && (target.closest("input, textarea, select, button, a, summary, [contenteditable=true], [role=dialog]") || target.isContentEditable))) return;
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
         event.preventDefault();
@@ -228,8 +231,7 @@ export function JobWatch({
     <section className="job-workspace stack" aria-label="Jobbspaning">
       <div className="job-toolbar">
         <div>
-          <h2>Jobbspaning</h2>
-          <p>Sålla först: markera intressanta jobb. Ta sedan vidare från ditt urval när du vill börja en ansökan.</p>
+          <h2>{showShortlist ? "Mitt urval" : showExcluded ? "Bortsorterade jobb" : "Sålla nya jobb"}</h2>
           <p>
             {feed?.updatedAt
               ? "Senast uppdaterad: " + localTime(feed.updatedAt)
@@ -385,8 +387,7 @@ export function JobWatch({
       {!loading && (
         <div className="job-review-overview stack">
           <div className="career-actions" role="group" aria-label="Visa jobbträffar">
-            <button className="button secondary" aria-pressed={!showShortlist && !showExcluded} onClick={() => onView("review")}>Sålla ({toReview.length})</button>
-            <button className="button secondary" aria-pressed={showShortlist} onClick={() => onView("shortlist")}>Mitt urval ({shortlist.length})</button>
+            {showExcluded && <button className="text-button" onClick={() => onView("review")}>Till sållningen</button>}
             {excluded.length > 0 && <button className="text-button" aria-pressed={showExcluded} onClick={() => onView("excluded")}>Bortsorterade ({excluded.length})</button>}
           </div>
           {showShortlist ? <p>Rangordna dina intressanta jobb. Påbörja ansökan när du vill arbeta vidare med ett jobb.</p> : (
@@ -443,13 +444,12 @@ export function JobWatch({
             </strong>{" "}
             {review.reason}
           </p>
+          {decisionForJob(decisions, watchJobUrls(j))?.kind === "later" && <p className="job-review-reason">Tidigare uppskjuten · dags att bedöma igen.</p>}
           <details open={showShortlist ? undefined : detailsOpen} onToggle={event => { if (!showShortlist) setDetailsOpen(event.currentTarget.open); }}>
             <summary>Visa krav och detaljer</summary>
           {review.preference && <p>{review.preference}</p>}
           {review.interest && <p>{review.interest}</p>}
-          {decisionForJob(decisions, watchJobUrls(j))?.kind === "later" && (
-            <p className="job-review-reason">Dags att bedöma igen.</p>
-          )}
+
           {review.evidence ? (
             <blockquote className="job-review-evidence">
               {review.evidence}
