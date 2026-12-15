@@ -12,6 +12,7 @@ import { isLocalDate } from "./google-time";
 
 export type JobSection = "applications" | "watch" | "report";
 export type JobWatchView = "priority" | "review" | "excluded";
+export type JobWorkFilter = "all" | "draft" | "followup" | "expired";
 export type JobNavigation = {
   tab: string;
   lane: JobLane;
@@ -24,6 +25,7 @@ export type JobNavigation = {
   reportMonth?: string;
   returnTo?: JobSection | "week";
   watchView?: JobWatchView;
+  workFilter?: JobWorkFilter;
 };
 const viewKey = (s: JobNavigation) =>
   s.tab === "applications" && s.detailId
@@ -73,6 +75,8 @@ export function readJobNavigation(raw: string | null): JobNavigation | null {
       (s.watchAll !== undefined && typeof s.watchAll !== "boolean") ||
       (s.returnTo !== undefined &&
         !["applications", "watch", "report", "week"].includes(s.returnTo)) ||
+      (s.workFilter !== undefined &&
+        !["all", "draft", "followup", "expired"].includes(s.workFilter)) ||
       (s.watchView !== undefined &&
         !["priority", "review", "excluded"].includes(s.watchView)) ||
       (s.reportMonth !== undefined &&
