@@ -14,6 +14,16 @@ export const JOB_WATCH_SOURCES = [
     name: "Jobba statligt",
     url: "https://www.jobbastatligt.se/sok",
   },
+  {
+    id: "offentliga-jobb",
+    name: "Offentliga Jobb",
+    url: "https://www.offentligajobb.se/",
+  },
+  {
+    id: "platsbanken",
+    name: "Platsbanken",
+    url: "https://arbetsformedlingen.se/platsbanken/",
+  },
 ] as const;
 
 export const JOB_WATCH_PROFILE =
