@@ -16,7 +16,7 @@ export function ApplicationSent({
   mode?: "send" | "follow-up";
 }) {
   const [date, setDate] = useState(
-      mode === "send" ? suggestedFollowUpDate() : application.followUpDate,
+      mode === "send" ? suggestedFollowUpDate(today(), application.deadline) : application.followUpDate,
     ),
     [error, setError] = useState("");
   return (
@@ -63,8 +63,9 @@ export function ApplicationSent({
           kalenderutfall behålls. Inget nytt kalenderpass bokas.
         </p>
         <p className="help">
-          Förslag: följ upp om en vecka. Ändra datumet om arbetsgivaren har
-          angett när du får besked.
+          {application.deadline && application.deadline >= today()
+            ? "Förslag: en vecka efter sista ansökningsdag (" + application.deadline + ")."
+            : "Förslag: om en vecka eftersom en framtida sista ansökningsdag saknas."} Ändra datumet om arbetsgivaren har angett när du får besked.
         </p>
         {date && (
           <button
