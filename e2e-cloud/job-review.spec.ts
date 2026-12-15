@@ -5,7 +5,7 @@ import { jobWorkspaceFixture } from "../src/test/fixtures/job-workspace";
 import { reviewJobFixture, reviewText } from "../src/test/fixtures/job-review";
 
 for (const width of [1440, 390]) {
-  test(`annonsgranskning prioriterar åtta jobb och bevarar hela urvalet med krav och bortval ${width}`, async ({
+  test(`sållning visar ett jobb, sparar rangordning och kan ångra bortval ${width}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 1000 });
@@ -51,90 +51,40 @@ for (const width of [1440, 390]) {
     await login(page);
     await navigateTo(page, "Jobb");
     await page
-      .getByRole("button", { name: "Jobbspaning", exact: true })
+      .getByRole("button", { name: /^Sålla(?: \(|$)/ })
       .click();
     let watch = page.getByRole("region", { name: "Jobbspaning", exact: true });
-    await expect(watch).toContainText("8 jobb att börja med");
-    await expect(watch).toContainText(
-      "Behörigheten behöver jämföras med din utbildning och erfarenhet",
-    );
-    await expect(watch.getByRole("article")).toHaveCount(8);
-    const first = watch.getByRole("article", {
-      name: "Politiskt sakkunnig · Förbund 1",
-      exact: true,
-    });
+    await expect(watch.getByRole("article")).toHaveCount(1);
+    const first = watch.getByRole("article").first();
     await expect(first).toContainText("Därför lyfts jobbet fram");
-    await expect(first).toContainText(
-      "Liknar en roll i dina aktiva ansökningar.",
-    );
-    await expect(first.getByRole("blockquote")).toContainText(
-      "Du leder vårt påverkansarbete och tar fram remissvar.",
-    );
-    await first.getByText("Utvalda krav ur annonsen", { exact: true }).click();
-    await expect(first).toContainText(
-      "Du har relevant högskoleutbildning inom statsvetenskap eller motsvarande.",
-    );
+    await first.getByText("Visa krav och detaljer", {exact: true}).click();
+    await first.getByText("Utvalda krav ur annonsen", {exact: true}).click();
     await expect(first).toContainText("Meriterande");
     expect(f.writes).toHaveLength(0);
-    await page.screenshot({ path: `test-results/job-review-${width}.png` });
-    await watch.getByRole("button", { name: /^Att granska/ }).click();
-    await expect(watch.getByRole("article")).toHaveCount(jobs.length - 2);
-    const physics = watch.getByRole("article", {
-      name: "Utredare · Fysikmyndigheten",
-      exact: true,
-    });
-    await expect(physics).toContainText("specialistkrav behöver prövas först");
-    const research = watch.getByRole("article", {
-      name: "Forskningsingenjör i kvantsäker kommunikation · Förbundet",
-      exact: true,
-    });
-    await expect(research).toHaveCount(0);
-    await expect(
-      watch.getByRole("article", {
-        name: "Projektledare · Förbundet",
-        exact: true,
-      }),
-    ).toContainText("Underlag saknas");
-    await watch.getByRole("button", { name: /^Bortsorterade \(2\)/ }).click();
+    const firstName = await first.getAttribute("aria-label");
+    await first.getByRole("button", {name: "Intressant", exact: true}).click();
+    await expect(watch.getByRole("article")).toHaveCount(1);
+    await expect(watch.getByRole("article")).not.toHaveAttribute("aria-label", firstName!);
+    const secondName = await watch.getByRole("article").getAttribute("aria-label");
+    await watch.getByRole("article").getByRole("button", {name: "Intressant", exact: true}).click();
+    await page.getByRole("navigation", { name: "Navigering i jobbvyn", exact: true }).getByRole("button", {name: /^Välj \(/}).click();
     await expect(watch.getByRole("article")).toHaveCount(2);
-    await expect(research).toContainText("Automatiskt bortsorterat");
-    await expect(research).toContainText("annat yrkesområde");
-    await expect(watch).toContainText("Placeringen är Göteborg");
-    await page.screenshot({ path: `test-results/job-excluded-${width}.png` });
-    await watch
-      .getByRole("button", { name: "Prioriterade", exact: true })
-      .click();
-    expect(f.writes).toHaveLength(0);
-    await first
-      .getByRole("button", { name: "Ointressant", exact: true })
-      .click();
-    await expect(first).toHaveCount(0);
-    await expect(watch.getByRole("article")).toHaveCount(8);
-    await expect
-      .poll(() => f.documents.get(userA)!.data.dismissedJobUrls)
-      .toEqual([jobs[0].url]);
+    await watch.getByRole("article").nth(1).getByRole("button", {name: /^Flytta upp/}).click();
+    await expect(watch.getByRole("article").first()).toHaveAttribute("aria-label", secondName!);
     await page.reload();
     await navigateTo(page, "Jobb");
-    await page
-      .getByRole("button", { name: "Jobbspaning", exact: true })
-      .click();
-    watch = page.getByRole("region", { name: "Jobbspaning", exact: true });
-    await expect(watch.getByRole("article")).toHaveCount(8);
-    await expect(
-      watch.getByRole("article", {
-        name: "Politiskt sakkunnig · Förbund 1",
-        exact: true,
-      }),
-    ).toHaveCount(0);
-    await watch
-      .getByRole("button", { name: /^Visa bortvalda jobb igen/ })
-      .click();
-    await expect(
-      watch.getByRole("article", {
-        name: "Politiskt sakkunnig · Förbund 1",
-        exact: true,
-      }),
-    ).toBeVisible();
+    await expect(watch.getByRole("article").first()).toHaveAttribute("aria-label", secondName!);
+    await page.getByRole("navigation", { name: "Navigering i jobbvyn", exact: true }).getByRole("button", {name: /^Sålla(?: \(|$)/}).click();
+    await watch.getByRole("button", {name: /^Bortsorterade/}).click();
+    await expect(watch.getByRole("article")).toHaveCount(1);
+    await expect(watch.getByRole("article")).toContainText("Automatiskt bortsorterat");
+    await watch.getByRole("button", {name: "Till sållningen", exact: true}).click();
+    const card = watch.getByRole("article");
+    const dismissedName = await card.getAttribute("aria-label");
+    await card.getByRole("button", {name: "Ointressant", exact: true}).click();
+    await expect(card).not.toHaveAttribute("aria-label", dismissedName!);
+    await watch.getByRole("button", {name: "Ångra bortval", exact: true}).click();
+    await expect(card).toHaveAttribute("aria-label", dismissedName!);
     expect(f.documents.get(userA)!.data.weeks).toEqual(data.weeks);
     expect(f.documents.get(userA)!.data.applications).toEqual(
       data.applications,
@@ -178,7 +128,7 @@ test("manuellt vald återkomstdag tar tillbaka ett bortsorterat jobb för bedöm
   await page.goto("./");
   await login(page);
   await navigateTo(page, "Jobb");
-  await page.getByRole("button", { name: "Jobbspaning", exact: true }).click();
+  await page.getByRole("button", { name: /^Sålla(?: \(|$)/ }).click();
   const watch = page.getByRole("region", { name: "Jobbspaning", exact: true });
   await expect(
     watch.getByRole("article", {
@@ -186,7 +136,7 @@ test("manuellt vald återkomstdag tar tillbaka ett bortsorterat jobb för bedöm
       exact: true,
     }),
   ).toBeVisible();
-  await expect(watch).toContainText("Dags att bedöma igen");
+  await expect(watch).toContainText("dags att bedöma igen");
   await expect(
     watch.getByRole("button", { name: /^Bortsorterade/ }),
   ).toHaveCount(0);
@@ -216,15 +166,14 @@ for (const width of [1440, 390]) {
     await login(page);
     await navigateTo(page, "Jobb");
     await page
-      .getByRole("button", { name: "Jobbspaning", exact: true })
+      .getByRole("button", { name: /^Sålla(?: \(|$)/ })
       .click();
     const watch = page.getByRole("region", {
       name: "Jobbspaning",
       exact: true,
     });
-    await expect(watch).toContainText("Alla aktuella träffar är bortsorterade");
+    await expect(watch).toContainText("Inga fler jobb i kön");
     await expect(watch.getByRole("article")).toHaveCount(0);
-    await watch.getByRole("button", { name: /^Att granska \(0\)/ }).click();
     await expect(watch.getByRole("article")).toHaveCount(0);
     await watch.getByRole("button", { name: /^Bortsorterade \(1\)/ }).click();
     const card = watch.getByRole("article", {
@@ -242,8 +191,8 @@ for (const width of [1440, 390]) {
       ),
     ).toBe(true);
     await card.getByRole("button", { name: "Intressant", exact: true }).click();
-    await page.getByRole("region", { name: "Jobbspaning", exact: true }).getByRole("button", { name: /^Mitt urval/ }).click();
-    await card.getByRole("button", { name: "Ta vidare", exact: true }).click();
+    await page.getByRole("navigation", { name: "Navigering i jobbvyn", exact: true }).getByRole("button", { name: /^Välj \(/ }).click();
+    await card.getByRole("button", { name: "Påbörja ansökan", exact: true }).click();
     await expect(
       page.getByRole("region", { name: "Ansökans detaljer", exact: true }),
     ).toContainText(job.role);
