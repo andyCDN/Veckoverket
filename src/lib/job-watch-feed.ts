@@ -73,6 +73,35 @@ export function watchJobUrls(job: JobWatchJob) {
   return [job.url, ...(job.additionalUrls ?? [])];
 }
 
+/** Ignore marketing parameters, never recruitment IDs. */
+export function applicationLinkKey(raw?: string) {
+  if (!raw) return undefined;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:" || url.username || url.password || url.port)
+      return undefined;
+    url.hash = "";
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(?:utm_.+|fbclid|gclid|msclkid)$/i.test(key))
+        url.searchParams.delete(key);
+    }
+    url.searchParams.sort();
+    // Generic recruitment landing pages are not proof of a shared vacancy.
+    if (!url.search && (url.pathname === "/" || !/\d|[0-9a-f]{8}-[0-9a-f]{4}-/i.test(url.pathname)))
+      return undefined;
+    return url.href.replace(/\/$/, "");
+  } catch {
+    return undefined;
+  }
+}
+
+function sameRecruitment(a: JobWatchJob, b: JobWatchJob) {
+  const x = applicationLinkKey(a.applicationUrl);
+  const y = applicationLinkKey(b.applicationUrl);
+  return Boolean(x && x === y && a.deadline && a.deadline === b.deadline &&
+    sameJobTitle(a, b));
+}
+
 /** Coalesce public feed cards only. Private applications still require an explicit merge. */
 export function uniqueWatchJobs(jobs: JobWatchJob[]) {
   const result: JobWatchJob[] = [];
@@ -81,7 +110,9 @@ export function uniqueWatchJobs(jobs: JobWatchJob[]) {
     const index = result.findIndex(
       (saved) =>
         watchJobUrls(saved).some((url) => urls.has(jobUrlKey(url))) ||
+        sameRecruitment(saved, job) ||
         (saved.sourceId !== job.sourceId &&
+          !(applicationLinkKey(saved.applicationUrl) && applicationLinkKey(job.applicationUrl) && applicationLinkKey(saved.applicationUrl) !== applicationLinkKey(job.applicationUrl)) &&
           !!job.deadline &&
           saved.deadline === job.deadline &&
           sameJobTitle(saved, job)),
