@@ -94,6 +94,7 @@ import { useJobNavigation } from "@/lib/use-job-navigation";
 import {
   clearJobDecision,
   decideWatchJob,
+  reorderShortlist,
   toggleWeeklyJob,
   updateDismissalReason,
 } from "@/lib/job-search";
@@ -865,6 +866,10 @@ export function CareerView({
     section === "jobs" ? (
       <JobNavigationBar
         tab={tab}
+        watchView={navigation.watchView}
+        shortlistedCount={(data.jobSearch?.decisions ?? []).filter(d => d.kind === "shortlisted").length}
+        activeCount={applications.filter(a => a.status === "draft").length}
+        onWatchView={(watchView) => updateNavigation({tab: "watch", watchView})}
         context={
           detailedApplication
             ? `Ansökan · ${detailedApplication.role} · ${detailedApplication.organization}`
@@ -969,25 +974,13 @@ export function CareerView({
           jobSearch={data.jobSearch}
           applications={applications}
           dismissedUrls={data.dismissedJobUrls ?? []}
+          onOrder={(urls) => onChange(reorderShortlist(data, urls), data)}
           onShortlist={(job) =>
             onChange(decideWatchJob(data, job, { kind: "shortlisted" }), data)
           }
           onDismiss={(job) =>
             onChange(decideWatchJob(data, job, { kind: "dismissed" }), data)
           }
-          onDefer={(job, revisitOn) => {
-            try {
-              onChange(
-                decideWatchJob(data, job, { kind: "later", revisitOn }),
-                data,
-              );
-              return undefined;
-            } catch (error) {
-              return error instanceof Error
-                ? error.message
-                : "Datumet kunde inte sparas.";
-            }
-          }}
           onClearDecision={(url) => onChange(clearJobDecision(data, url), data)}
           onDismissalReason={(url, reason) =>
             onChange(updateDismissalReason(data, url, reason), data)
@@ -1061,7 +1054,7 @@ export function CareerView({
             onLane={setJobLane}
             workFilter={navigation.workFilter ?? "all"}
             onWorkFilter={(workFilter) => updateNavigation({ workFilter })}
-            onWatch={() => setTab("watch")}
+            onWatch={() => updateNavigation({tab: "watch", watchView: "review"})}
             onReport={() => setTab("report")}
             query={query}
             onQuery={setQuery}
