@@ -347,7 +347,7 @@ export function JobWatch({
                         }
                       }}
                     >
-                      Bedöm nu
+                      {job ? "Bedöm nu" : "Lägg i mitt urval"}
                     </button>
                     <button
                       className="text-button"
@@ -463,11 +463,9 @@ export function JobWatch({
           aria-label={`${j.role} · ${j.organization}`}
         >
           <h3>{j.role}</h3>
-          {showShortlist && !candidates.some((job) => decisionForJob(selected.filter((d) => decisionForJob([d], watchJobUrls(j))), watchJobUrls(job))) && <p className="help">Annonsen finns inte i senaste hämtningen. Kontrollera originallänken innan du går vidare.</p>}
+          {showShortlist && !candidates.includes(j) && <p className="help">Annonsen finns inte i senaste hämtningen. Kontrollera originallänken innan du går vidare.</p>}
           {showShortlist && j.deadline && j.deadline < currentDate && <p className="help">Sista ansökningsdag har passerat.</p>}
-          <p>
-            {j.organization} · {j.location}
-          </p>
+          <p>{j.organization}{j.location ? " · " + j.location : ""}</p>
           {j.sourceId && (
             <p className="muted">
               Källa:{" "}
@@ -519,7 +517,7 @@ export function JobWatch({
                 if (!issue)
                   setDecisionMessage(
                     args[2] === "missing" && args[1].kind === "required"
-                      ? "Bedömningen är sparad. Jobb med obligatoriska krav utan CV-stöd finns under Bortsorterade."
+                      ? showShortlist ? "Bedömningen är sparad. Ditt manuella urval finns kvar." : "Bedömningen är sparad. Jobb med obligatoriska krav utan CV-stöd finns under Bortsorterade."
                       : "Kravbedömningen är sparad.",
                   );
                 return issue;
