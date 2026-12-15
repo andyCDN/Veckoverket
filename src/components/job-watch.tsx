@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { addDays, today, uid } from "@/lib/date";
+import { today, uid } from "@/lib/date";
 import type {
   JobApplication,
   JobSearchData,
@@ -26,7 +26,6 @@ import {
   JobRequirements,
   type JobRequirementCheckHandler,
 } from "./job-requirements";
-import { Modal } from "./modal";
 import type { JobWatchView } from "@/lib/use-job-navigation";
 
 const key = (url: string) => jobUrlKey(url) ?? "";
@@ -37,10 +36,10 @@ export function JobWatch({
   dismissedUrls,
   onSave,
   onShortlist,
+  onOrder,
   onDismiss,
   onRestore,
   jobSearch,
-  onDefer,
   onClearDecision,
   onDismissalReason,
   onProfile,
@@ -52,10 +51,10 @@ export function JobWatch({
   dismissedUrls: string[];
   onSave: (job: JobApplication) => void;
   onShortlist: (job: JobWatchJob) => void;
+  onOrder: (urls: string[]) => void;
   onDismiss: (job: JobWatchJob) => void;
   onRestore: (url?: string) => void;
   jobSearch?: JobSearchData;
-  onDefer: (job: JobWatchJob, revisitOn: string) => string | undefined;
   onClearDecision: (url: string) => void;
   onDismissalReason: (url: string, reason?: JobWatchDecision["reason"]) => void;
   onProfile: () => void;
@@ -68,22 +67,16 @@ export function JobWatch({
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [currentDate, setCurrentDate] = useState(today);
-  const [laterJob, setLaterJob] = useState<JobWatchJob | null>(null);
-  const [revisitOn, setRevisitOn] = useState("");
-  const [laterError, setLaterError] = useState("");
+  const [lastSelected, setLastSelected] = useState<string | null>(null);
+  const [screened, setScreened] = useState(0);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [decisionMessage, setDecisionMessage] = useState("");
   const excludedSelected = view === "excluded";
-  const showAll = view === "review";
   const showShortlist = view === "shortlist";
   useEffect(() => {
     const timer = setInterval(() => setCurrentDate(today()), 60000);
     return () => clearInterval(timer);
   }, []);
-  const defer = (job: JobWatchJob, date?: string) => {
-    setLaterJob(job);
-    setRevisitOn(date ?? addDays(currentDate, 1));
-    setLaterError("");
-  };
   const [legacyHidden, setLegacyHidden] = useState<string[]>([]);
   const [lastDismissed, setLastDismissed] = useState<{
     url: string;
@@ -160,11 +153,24 @@ export function JobWatch({
     candidates.find((job) => decisionForJob([decision], watchJobUrls(job))) ??
     { ...decision, location: "", summary: "" },
   );
-  const shortlist = orderedJobReviews(shortlistedJobs, applications, jobSearch);
+  const decisionKey = (job: JobWatchJob) => key(decisionForJob(selected, watchJobUrls(job))?.url ?? job.url);
+  const manualOrder = jobSearch?.shortlistOrder ?? [];
+  const rank = (job: JobWatchJob) => {
+    const index = manualOrder.indexOf(decisionKey(job));
+    return index < 0 ? 1001 : index;
+  };
+  const shortlist = orderedJobReviews(shortlistedJobs, applications, jobSearch)
+    .sort((a, b) => rank(a.job) - rank(b.job));
+  const move = (index: number, offset: number) => {
+    const urls = shortlist.map(({ job }) => decisionKey(job));
+    const other = index + offset;
+    if (other < 0 || other >= urls.length) return;
+    [urls[index], urls[other]] = [urls[other], urls[index]];
+    onOrder(urls);
+  };
   const visible = candidates.filter((job) => {
     const decision = decisionForJob(decisions, watchJobUrls(job));
-    return decision?.kind !== "shortlisted" &&
-      (decision?.kind !== "later" || decision.revisitOn! <= currentDate);
+    return decision?.kind !== "shortlisted";
   });
   const deferred = decisions.filter(
     (decision) =>
@@ -173,15 +179,12 @@ export function JobWatch({
       ![decision.url, ...decision.additionalUrls].some(
         (url) => seen.has(key(url)) || hidden.has(key(url)),
       ) &&
-      (decision.revisitOn! > currentDate ||
-        !candidates.some((job) =>
-          decisionForJob([decision], watchJobUrls(job)),
-        )),
+      !candidates.some((job) => decisionForJob([decision], watchJobUrls(job))),
   );
   const reviewed = orderedJobReviews(visible, applications, jobSearch);
   const returning = reviewed.filter(({ job }) => {
     const decision = decisionForJob(decisions, watchJobUrls(job));
-    return decision?.kind === "later" && decision.revisitOn! <= currentDate;
+    return decision?.kind === "later";
   });
   // An explicit return date takes precedence over automatic filtering.
   const excluded = reviewed.filter(
@@ -189,24 +192,38 @@ export function JobWatch({
   );
   const showExcluded = excludedSelected && excluded.length > 0;
   const toReview = reviewed.filter((row) => !excluded.includes(row));
-  const priorities = toReview.filter(
-    ({ review }) => review.kind === "priority",
-  );
+  const queue = showExcluded ? excluded : [...returning, ...toReview.filter(row => !returning.includes(row))];
+  const showing = showShortlist ? shortlist : queue.slice(0, 1);
+  const current = queue[0]?.job;
+  const decide = (job: JobWatchJob, interested: boolean) => {
+    if (interested) {
+      onShortlist(job);
+      setLastSelected(job.url);
+      setLastDismissed(null);
+      setDecisionMessage(job.role + " har lagts i Mitt urval.");
+    } else {
+      onDismiss(job);
+      setLastSelected(null);
+      setLastDismissed({ url: job.url, title: job.role + " · " + job.organization });
+      setDecisionMessage("");
+    }
+    setScreened(n => n + 1);
+    setDetailsOpen(false);
+  };
   useEffect(() => {
-    if (!loading && feed && !excluded.length && view === "excluded")
-      onView("priority");
-  }, [loading, feed, excluded.length, view, onView]);
-  const startJobs = [
-    ...returning,
-    ...priorities.filter((row) => !returning.includes(row)),
-  ];
-  const showing = showShortlist
-    ? shortlist
-    : showExcluded
-    ? excluded
-    : showAll
-      ? toReview
-      : startJobs.slice(0, 8);
+    if (showShortlist || loading || !current) return;
+    const keyboard = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        (target instanceof HTMLElement && (target.closest("input, textarea, select, button, a, summary, [contenteditable=true], [role=dialog]") || target.isContentEditable))) return;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        decide(current, event.key === "ArrowRight");
+      }
+    };
+    window.addEventListener("keydown", keyboard);
+    return () => window.removeEventListener("keydown", keyboard);
+  });
   return (
     <section className="job-workspace stack" aria-label="Jobbspaning">
       <div className="job-toolbar">
@@ -278,6 +295,7 @@ export function JobWatch({
             onClick={() => {
               onRestore(lastDismissed.url);
               setLastDismissed(null);
+              setScreened(n => Math.max(0, n - 1));
             }}
           >
             Ångra bortval
@@ -306,9 +324,10 @@ export function JobWatch({
           </label>
         </div>
       )}
+      {lastSelected && <div role="status"><button className="text-button" onClick={() => { onClearDecision(lastSelected); setLastSelected(null); setScreened(n => Math.max(0, n - 1)); setDecisionMessage("Valet är ångrat."); }}>Ångra senaste urval</button></div>}
       {deferred.length > 0 && (
         <details className="career-card job-deferred">
-          <summary>Bedöm senare ({deferred.length})</summary>
+          <summary>Tidigare uppskjutna annonser som saknas ({deferred.length})</summary>
           <ul>
             {deferred.map((decision) => {
               const job = candidates.find((job) =>
@@ -349,17 +368,6 @@ export function JobWatch({
                     >
                       {job ? "Bedöm nu" : "Lägg i mitt urval"}
                     </button>
-                    <button
-                      className="text-button"
-                      onClick={() =>
-                        defer(
-                          job ?? { ...decision, location: "", summary: "" },
-                          decision.revisitOn,
-                        )
-                      }
-                    >
-                      Ändra återkomstdatum
-                    </button>
                     <a
                       href={decision.url}
                       target="_blank"
@@ -374,95 +382,35 @@ export function JobWatch({
           </ul>
         </details>
       )}
-      {!loading && !error && feed?.updatedAt && !visible.length && !showShortlist && (
-        <p>Inga nya öppna jobb att visa.</p>
-      )}
       {!loading && (
         <div className="job-review-overview stack">
-          <p>
-            <strong>{Math.min(8, startJobs.length)} jobb att börja med</strong>{" "}
-            av {toReview.length} träffar att granska.
-          </p>
-          {excluded.length > 0 && (
-            <p>
-              {excluded.length} jobb är automatiskt bortsorterade på grund av
-              yrkesinriktning, placering eller ett krav som du markerat utan
-              CV-stöd. Under Bortsorterade kan du se orsaken och markera ett
-              jobb som intressant ändå.
-            </p>
-          )}
-          {returning.length > 0 && (
-            <p>
-              {returning.length} jobb är tillbaka för bedömning enligt dina
-              återkomstdatum.
-            </p>
-          )}
-          <p>
-            Prioriterat efter arbetsuppgifter, krav och roller i dina aktiva
-            ansökningar. Behörigheten behöver jämföras med din utbildning och
-            erfarenhet.
-          </p>
-          {jobSearch?.cvProfile && (
-            <p>
-              CV-underlag finns. Dina bekräftade kravbedömningar påverkar
-              ordningen. Jobb med obligatoriska krav som du markerat utan stöd
-              sorteras bort. Osäkra krav lämnas kvar för granskning.
-            </p>
-          )}
-          <div
-            className="career-actions job-lanes"
-            role="group"
-            aria-label="Visa jobbträffar"
-          >
-            <button
-              className="button secondary"
-              aria-pressed={!showAll && !showExcluded && !showShortlist}
-              onClick={() => onView("priority")}
-            >
-              Prioriterade
-            </button>
-            <button
-              className="button secondary"
-              aria-pressed={showAll && !showExcluded && !showShortlist}
-              onClick={() => onView("review")}
-            >
-              Att granska ({toReview.length})
-            </button>
-            <button
-              className="button secondary"
-              aria-pressed={showShortlist}
-              onClick={() => onView("shortlist")}
-            >
-              Mitt urval ({shortlist.length})
-            </button>
-            {excluded.length > 0 && (
-              <button
-                className="button secondary"
-                aria-pressed={showExcluded}
-                onClick={() => onView("excluded")}
-              >
-                Bortsorterade ({excluded.length})
-              </button>
-            )}
+          <div className="career-actions" role="group" aria-label="Visa jobbträffar">
+            <button className="button secondary" aria-pressed={!showShortlist && !showExcluded} onClick={() => onView("review")}>Sålla ({toReview.length})</button>
+            <button className="button secondary" aria-pressed={showShortlist} onClick={() => onView("shortlist")}>Mitt urval ({shortlist.length})</button>
+            {excluded.length > 0 && <button className="text-button" aria-pressed={showExcluded} onClick={() => onView("excluded")}>Bortsorterade ({excluded.length})</button>}
           </div>
-          {showShortlist && <p>Här finns de jobb du själv valt ut. Inget ansökningsutkast skapas förrän du väljer Ta vidare.</p>}
-          {showShortlist && !shortlist.length && <p>Ditt urval är tomt. Markera Intressant bland träffarna.</p>}
-          {!showExcluded && !showAll && !showShortlist && !startJobs.length && (
-            <p>
-              {toReview.length
-                ? "Inga tydliga förslag efter granskningen. Välj Att granska för att gå igenom osäkra träffar."
-                : "Alla aktuella träffar är bortsorterade. Du kan se orsakerna under Bortsorterade."}
-            </p>
+          {showShortlist ? <p>Rangordna dina intressanta jobb. Påbörja ansökan när du vill arbeta vidare med ett jobb.</p> : (
+            <>
+              <p role="status"><strong>{queue.length} kvar att bedöma</strong> · {screened} bedömda i detta pass · {shortlist.length} i urvalet</p>
+              {screened + queue.length > 0 && <progress aria-label="Sållningsframsteg" value={screened} max={screened + queue.length} style={{width: "100%"}} />}
+              <p className="help">Högerpil = Intressant. Vänsterpil = Ointressant. Du kan avbryta när som helst; obesvarade jobb ligger kvar.</p>
+              {!queue.length && <div className="career-card stack"><h3>Inga fler jobb i kön</h3><button className="button primary" onClick={() => onView("shortlist")}>Gå till mitt urval</button></div>}
+            </>
           )}
+          {showShortlist && !shortlist.length && <p>Ditt urval är tomt. Markera Intressant bland träffarna.</p>}
         </div>
       )}
-      {showing.map(({ job: j, review }) => (
+      {showing.map(({ job: j, review }, index) => (
         <article
           key={j.url}
           className="career-card stack"
           aria-label={`${j.role} · ${j.organization}`}
         >
-          <h3>{j.role}</h3>
+          <h3>{showShortlist ? (index + 1) + ". " : ""}{j.role}</h3>
+          {showShortlist && <div className="career-actions">
+            <button type="button" className="text-button" disabled={index === 0} onClick={() => move(index, -1)} aria-label={"Flytta upp " + j.role}>↑ Flytta upp</button>
+            <button type="button" className="text-button" disabled={index === shortlist.length - 1} onClick={() => move(index, 1)} aria-label={"Flytta ned " + j.role}>↓ Flytta ned</button>
+          </div>}
           {showShortlist && !candidates.includes(j) && <p className="help">Annonsen finns inte i senaste hämtningen. Kontrollera originallänken innan du går vidare.</p>}
           {showShortlist && j.deadline && j.deadline < currentDate && <p className="help">Sista ansökningsdag har passerat.</p>}
           <p>{j.organization}{j.location ? " · " + j.location : ""}</p>
@@ -495,6 +443,8 @@ export function JobWatch({
             </strong>{" "}
             {review.reason}
           </p>
+          <details open={showShortlist ? undefined : detailsOpen} onToggle={event => { if (!showShortlist) setDetailsOpen(event.currentTarget.open); }}>
+            <summary>Visa krav och detaljer</summary>
           {review.preference && <p>{review.preference}</p>}
           {review.interest && <p>{review.interest}</p>}
           {decisionForJob(decisions, watchJobUrls(j))?.kind === "later" && (
@@ -561,6 +511,7 @@ export function JobWatch({
               )}
             </details>
           )}
+          </details>
           <div className="career-actions">
             <a
               className="button secondary"
@@ -600,92 +551,24 @@ export function JobWatch({
                 })
               }
             >
-              Ta vidare
+              Påbörja ansökan
             </button>
             ) : (
-              <button className="button primary" onClick={() => {
-                onShortlist(j);
-                setDecisionMessage(j.role + " har lagts i Mitt urval.");
-              }}>Intressant</button>
+              <button className="button primary" onClick={() => decide(j, true)}>Intressant</button>
             )}
             {showShortlist && <button className="text-button" onClick={() => {
               onClearDecision(j.url);
               setDecisionMessage(j.role + " har tagits bort från urvalet.");
             }}>Tillbaka till träffar</button>}
             <button
-              className="button secondary"
-              disabled={!!j.deadline && j.deadline <= currentDate}
-              title={
-                j.deadline === currentDate
-                  ? "Sista ansökningsdag är idag."
-                  : undefined
-              }
-              onClick={() => defer(j)}
-            >
-              Bedöm senare
-            </button>
-            <button
               className="text-button"
-              onClick={() => {
-                onDismiss(j);
-                setLastDismissed({
-                  url: j.url,
-                  title: `${j.role} · ${j.organization}`,
-                });
-              }}
+              onClick={() => decide(j, false)}
             >
               Ointressant
             </button>
           </div>
         </article>
       ))}
-      {laterJob && (
-        <Modal title="Bedöm jobbet senare" onClose={() => setLaterJob(null)}>
-          <form
-            className="stack"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const issue = onDefer(laterJob, revisitOn);
-              if (issue) {
-                setLaterError(issue);
-                return;
-              }
-              setDecisionMessage(`${laterJob.role} återkommer ${revisitOn}.`);
-              setLaterJob(null);
-            }}
-          >
-            <p>
-              {laterJob.role} · {laterJob.organization}
-            </p>
-            <label>
-              Bedöm igen den
-              <input
-                type="date"
-                required
-                min={addDays(currentDate, 1)}
-                max={laterJob.deadline || undefined}
-                value={revisitOn}
-                onChange={(event) => setRevisitOn(event.target.value)}
-              />
-            </label>
-            <p className="help">
-              Jobbet visas bland träffarna igen på den valda dagen. Sista
-              ansökningsdag: {laterJob.deadline || "saknas"}.
-            </p>
-            {laterError && <p role="alert">{laterError}</p>}
-            <div className="career-actions">
-              <button className="button primary">Spara återkomstdatum</button>
-              <button
-                type="button"
-                className="button secondary"
-                onClick={() => setLaterJob(null)}
-              >
-                Avbryt
-              </button>
-            </div>
-          </form>
-        </Modal>
-      )}
       {!!hidden.size && (
         <button
           className="text-button"
