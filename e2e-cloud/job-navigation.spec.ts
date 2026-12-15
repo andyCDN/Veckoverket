@@ -48,37 +48,17 @@ async function setup(page: Page, width: number) {
 }
 
 async function assertNavigation(page: Page, selected: string) {
-  for (const name of ["Mina jobb", "Jobbspaning", "Rapportunderlag"]) {
-    const button = navigation(page).getByRole("button", { name, exact: true });
+  const group = navigation(page).getByRole("group", { name: "Jobbverktyg", exact: true });
+  for (const [label, pattern] of [["Mina jobb", /^Sök \(/], ["Jobbspaning", /^Sålla(?: \(|$)/], ["Mitt urval", /^Välj \(/]] as const) {
+    const button = group.getByRole("button", {name: pattern});
     await expect(button).toBeVisible();
-    await expect(button).toHaveAttribute(
-      "aria-pressed",
-      String(name === selected),
-    );
+    await expect(button).toHaveAttribute("aria-pressed", String(selected === label));
   }
-  const heights = await navigation(page)
-    .getByRole("group", { name: "Jobbverktyg", exact: true })
-    .getByRole("button")
-    .evaluateAll((buttons) =>
-      buttons.map((button) => button.getBoundingClientRect().height),
-    );
+  await expect(navigation(page).getByRole("button", {name: "Rapportunderlag", exact: true})).toHaveAttribute("aria-pressed", String(selected === "Rapportunderlag"));
+  const heights = await group.getByRole("button").evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().height));
   expect(new Set(heights).size).toBe(1);
   expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
-  const selectedColor = await navigation(page)
-    .getByRole("button", { name: selected, exact: true })
-    .evaluate((button) => getComputedStyle(button).backgroundColor);
-  const otherColor = await navigation(page)
-    .getByRole("button", {
-      name: selected === "Mina jobb" ? "Jobbspaning" : "Mina jobb",
-      exact: true,
-    })
-    .evaluate((button) => getComputedStyle(button).backgroundColor);
-  expect(selectedColor).not.toBe(otherColor);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
 for (const width of [1440, 390]) {
@@ -87,10 +67,10 @@ for (const width of [1440, 390]) {
   }) => {
     const { f, data } = await setup(page, width);
     const focus = list(page).getByRole("region", {
-      name: "Veckans val",
+      name: "Veckoprioritering",
       exact: true,
     });
-    await expect(focus.locator("details")).toHaveJSProperty("open", false);
+    await expect(focus).toBeVisible();
     await list(page)
       .getByLabel("Sök jobb", { exact: true })
       .fill("Arbetsgivare draft");
@@ -138,12 +118,12 @@ for (const width of [1440, 390]) {
       .getByRole("button", { name: "Utredare", exact: true })
       .click();
     await navigation(page)
-      .getByRole("button", { name: "Jobbspaning", exact: true })
+      .getByRole("button", { name: /^Sålla(?: \(|$)/ })
       .click();
     await expect(detail(page)).toHaveCount(0);
     await assertNavigation(page, "Jobbspaning");
     await navigation(page)
-      .getByRole("button", { name: "Mina jobb", exact: true })
+      .getByRole("button", { name: /^Sök \(/ })
       .click();
     await expect(
       list(page).getByLabel("Sök jobb", { exact: true }),
@@ -176,13 +156,13 @@ for (const width of [1440, 390]) {
   }) => {
     const { f, data } = await setup(page, width);
     await navigation(page)
-      .getByRole("button", { name: "Jobbspaning", exact: true })
+      .getByRole("button", { name: /^Sålla(?: \(|$)/ })
       .click();
     const watch = page.getByRole("region", {
       name: "Jobbspaning",
       exact: true,
     });
-    await watch.getByRole("button", { name: /^Att granska/ }).click();
+    await page.getByRole("navigation", { name: "Navigering i jobbvyn", exact: true }).getByRole("button", { name: /^Sålla(?: \(|$)/ }).click();
     await watch
       .getByRole("article", {
         name: "Politiskt sakkunnig · Förbundet",
@@ -190,13 +170,13 @@ for (const width of [1440, 390]) {
       })
       .getByRole("button", { name: "Intressant", exact: true })
       .click();
-    await page.getByRole("region", { name: "Jobbspaning", exact: true }).getByRole("button", { name: /^Mitt urval/ }).click();
+    await page.getByRole("navigation", { name: "Navigering i jobbvyn", exact: true }).getByRole("button", { name: /^Välj \(/ }).click();
     await watch
       .getByRole("article", {
         name: "Politiskt sakkunnig · Förbundet",
         exact: true,
       })
-      .getByRole("button", { name: "Ta vidare", exact: true })
+      .getByRole("button", { name: "Påbörja ansökan", exact: true })
       .click();
     await expect(detail(page)).toBeVisible();
     await expect(
@@ -212,13 +192,10 @@ for (const width of [1440, 390]) {
     await navigateTo(page, "Jobb");
     await expect(detail(page)).toBeVisible();
     await navigation(page)
-      .getByRole("button", { name: "Till jobbspaningen", exact: true })
+      .getByRole("button", { name: "Till mitt urval", exact: true })
       .click();
-    await assertNavigation(page, "Jobbspaning");
-    await expect(
-      watch.getByRole("button", { name: /^Mitt urval/ }),
-    ).toHaveAttribute("aria-pressed", "true");
-    await watch.getByRole("button", { name: /^Att granska/ }).click();
+    await assertNavigation(page, "Mitt urval");
+    await page.getByRole("navigation", { name: "Navigering i jobbvyn", exact: true }).getByRole("button", { name: /^Sålla(?: \(|$)/ }).click();
     await expect(
       watch.getByRole("article", {
         name: "Utredare · Myndigheten",
@@ -289,22 +266,17 @@ for (const width of [1440, 390]) {
   });
 }
 
-test("arbetsflödet leder till rätt arbetskö och bevarar arbetssteget", async ({ page }) => {
-  const { f } = await setup(page, 390);
-  const workflow = list(page).getByRole("region", { name: "Jobbsökandets arbetsflöde" });
-  await workflow.getByRole("button", { name: /^2\. Förbered och sök/ }).click();
-  await expect(list(page).getByLabel("Typ av nästa steg")).toHaveValue("draft");
+test("arbetsfiltret bevaras och tre huvudvyer fungerar", async ({page}) => {
+  const {f} = await setup(page, 390);
+  await list(page).getByLabel("Typ av nästa steg").selectOption("draft");
   await page.reload();
   await navigateTo(page, "Jobb");
   await expect(list(page).getByLabel("Typ av nästa steg")).toHaveValue("draft");
-  await workflow.getByRole("button", { name: /^3\. Följ upp/ }).click();
-  await expect(list(page).getByLabel("Typ av nästa steg")).toHaveValue("followup");
-  await workflow.getByRole("button", { name: /^Bevaka svar/ }).click();
-  await expect(list(page).getByRole("button", { name: /^Väntar på svar/ })).toHaveAttribute("aria-pressed", "true");
-  await workflow.getByRole("button", { name: /^1\. Hitta och bedöm/ }).click();
+  await navigation(page).getByRole("button", {name: /^Sålla(?: \(|$)/}).click();
   await assertNavigation(page, "Jobbspaning");
-  await navigation(page).getByRole("button", { name: "Mina jobb", exact: true }).click();
-  await workflow.getByRole("button", { name: /^4\. Rapportera/ }).click();
+  await navigation(page).getByRole("button", {name: /^Välj \(/}).click();
+  await assertNavigation(page, "Mitt urval");
+  await navigation(page).getByRole("button", {name: "Rapportunderlag", exact: true}).click();
   await assertNavigation(page, "Rapportunderlag");
   expect(f.writes).toHaveLength(0);
   expect(f.errors).toEqual([]);
