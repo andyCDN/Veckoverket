@@ -171,17 +171,14 @@ test("jobbspaning använder publicerad fulltext och bevarar uppgifter när annon
     });
   });
   await navigateTo(page, "Jobb");
-  await page.getByRole("button", { name: "Jobbspaning", exact: true }).click();
+  await page.getByRole("button", { name: /^Sålla(?: \(|$)/ }).click();
   const watch = page.getByRole("region", { name: "Jobbspaning", exact: true });
-  await watch.getByRole("button", { name: /^Att granska/ }).click();
+  await page.getByRole("navigation", { name: "Navigering i jobbvyn", exact: true }).getByRole("button", { name: /^Sålla(?: \(|$)/ }).click();
+  for (let i = 0; i < 2; i++) await watch.getByRole("article").first().getByRole("button", {name: "Intressant", exact: true}).click();
+  await page.getByRole("navigation", { name: "Navigering i jobbvyn", exact: true }).getByRole("button", { name: /^Välj \(/ }).click();
   await watch
     .getByRole("article", { name: "Utvecklare · Formbolaget", exact: true })
-    .getByRole("button", { name: "Intressant", exact: true })
-    .click();
-  await page.getByRole("region", { name: "Jobbspaning", exact: true }).getByRole("button", { name: /^Mitt urval/ }).click();
-  await watch
-    .getByRole("article", { name: "Utvecklare · Formbolaget", exact: true })
-    .getByRole("button", { name: "Ta vidare", exact: true })
+    .getByRole("button", { name: "Påbörja ansökan", exact: true })
     .click();
   const capture = page.getByRole("dialog", {
     name: "Lägg till jobb",
@@ -199,15 +196,9 @@ test("jobbspaning använder publicerad fulltext och bevarar uppgifter när annon
   await capture
     .getByRole("button", { name: "Stäng dialog", exact: true })
     .click();
-  await watch.getByRole("button", { name: /^Att granska/ }).click();
   await watch
     .getByRole("article", { name: "Arkivarie · Arkivet", exact: true })
-    .getByRole("button", { name: "Intressant", exact: true })
-    .click();
-  await page.getByRole("region", { name: "Jobbspaning", exact: true }).getByRole("button", { name: /^Mitt urval/ }).click();
-  await watch
-    .getByRole("article", { name: "Arkivarie · Arkivet", exact: true })
-    .getByRole("button", { name: "Ta vidare", exact: true })
+    .getByRole("button", { name: "Påbörja ansökan", exact: true })
     .click();
   await expect(capture).toContainText("Ingen entydig annons");
   await expect(capture.getByLabel("Tjänst", { exact: true })).toHaveValue(
@@ -389,20 +380,17 @@ for (const width of [1440, 390]) {
     );
     await navigateTo(page, "Jobb");
     await page
-      .getByRole("button", { name: "Jobbspaning", exact: true })
+      .getByRole("button", { name: /^Sålla(?: \(|$)/ })
       .click();
-    await page
-      .getByRole("region", { name: "Jobbspaning", exact: true })
-      .getByRole("button", { name: /^Att granska/ })
-      .click();
+    await page.getByRole("navigation", { name: "Navigering i jobbvyn", exact: true }).getByRole("button", { name: /^Sålla(?: \(|$)/ }).click();
     await page
       .getByRole("region", { name: "Jobbspaning", exact: true })
       .getByRole("button", { name: "Intressant", exact: true })
       .click();
-    await page.getByRole("region", { name: "Jobbspaning", exact: true }).getByRole("button", { name: /^Mitt urval/ }).click();
+    await page.getByRole("navigation", { name: "Navigering i jobbvyn", exact: true }).getByRole("button", { name: /^Välj \(/ }).click();
     await page
       .getByRole("region", { name: "Jobbspaning", exact: true })
-      .getByRole("button", { name: "Ta vidare", exact: true })
+      .getByRole("button", { name: "Påbörja ansökan", exact: true })
       .click();
     const capture = page.getByRole("dialog", {
       name: "Lägg till jobb",
@@ -455,9 +443,9 @@ for (const width of [1440, 390]) {
         .data.applications!.find((job) => job.id === added.id)!,
     );
     await detail
-      .getByRole("button", { name: "Till jobbspaningen", exact: true })
+      .getByRole("button", { name: "Till mitt urval", exact: true })
       .click();
-    await page.getByRole("button", { name: "Mina jobb", exact: true }).click();
+    await page.getByRole("button", { name: /^Sök \(/ }).click();
     await page
       .getByRole("button", { name: "Lägg till jobb", exact: true })
       .click();
@@ -518,7 +506,7 @@ for (const width of [1440, 390]) {
       .getByRole("button", { name: "Till jobblistan", exact: true })
       .click();
     await page
-      .getByRole("button", { name: "Jobbspaning", exact: true })
+      .getByRole("button", { name: /^Sålla(?: \(|$)/ })
       .click();
     await expect(
       page
