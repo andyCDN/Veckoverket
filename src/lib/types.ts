@@ -311,6 +311,7 @@ export type JobSearchData = {
   activityReportChoices?: Record<string, boolean>;
   weeklyPicks?: Record<string, string[]>;
   decisions?: JobWatchDecision[];
+  shortlistOrder?: string[];
   cvProfile?: JobCvProfile;
 };
 export type AppData = {

@@ -20,8 +20,10 @@ export function applicationStage(job: JobApplication) {
     ? ("send" as const)
     : ("apply" as const);
 }
-export function suggestedFollowUpDate(date = today()) {
-  return addDays(date, 7);
+export function suggestedFollowUpDate(date = today(), deadline?: string) {
+  if (!deadline || !isLocalDate(deadline)) return addDays(date, 7);
+  const proposed = addDays(deadline, 7);
+  return proposed < date ? date : proposed;
 }
 export function applicationNextStep(job: JobApplication) {
   const stage = applicationStage(job);

@@ -6,8 +6,10 @@ import {
   assignJobsToSession,
   type JobSessionRef,
 } from "@/lib/job-search-sessions";
-import { fullDate, time, planningBoundary, monday } from "@/lib/date";
+import { fullDate, time, planningBoundary, monday, addDays } from "@/lib/date";
 import { Modal } from "./modal";
+import { jobWorkspace } from "@/lib/job-workspace";
+import { weeklyJobIds } from "@/lib/job-search";
 
 export function JobSearchSession({
   data,
@@ -186,11 +188,15 @@ export function JobSessionLauncher({
   week,
   onChoose,
   onStart,
+  onWork,
+  onBrowse,
 }: {
   data: AppData;
   week: string;
   onChoose: (target: JobSessionRef) => void;
   onStart: (applicationId: string, target: JobSessionRef) => void;
+  onWork: (applicationId: string) => void;
+  onBrowse: (view: "watch" | "shortlist") => void;
 }) {
   const [boundary, setBoundary] = useState(planningBoundary);
   useEffect(() => {
@@ -207,16 +213,13 @@ export function JobSessionLauncher({
       job.status === "draft" &&
       (!job.deadline || job.deadline >= boundary.date),
   );
-  if (session.jobs.length && !remaining.length) return null;
-  if (
-    !remaining.length &&
-    !data.applications?.some(
-      (job) =>
-        job.status === "draft" &&
-        (!job.deadline || job.deadline >= boundary.date),
-    )
-  )
-    return null;
+  const rows = jobWorkspace(data, boundary).filter(row => row.lane === "todo" &&
+    !(row.application.status === "draft" && row.application.deadline && row.application.deadline < boundary.date));
+  const urgent = rows.find(row => row.date && row.date <= addDays(boundary.date, 3));
+  const picked = weeklyJobIds(data, week);
+  const recommendation = urgent ?? picked.map(id => rows.find(row => row.application.id === id)).find(Boolean) ?? rows[0];
+  const hasShortlist = (data.jobSearch?.decisions ?? []).some(decision => decision.kind === "shortlisted" && (!decision.deadline || decision.deadline >= boundary.date));
+  const hasDrafts = rows.some(row => row.application.status === "draft");
   const target = { week: session.week, activityId: session.activityId };
   return (
     <section
@@ -228,24 +231,21 @@ export function JobSessionLauncher({
         {time(session.activity.start)}–{time(session.activity.end)} ·{" "}
         {remaining.length
           ? `${remaining.length} valda jobb kvar`
-          : "Välj jobb för ditt planerade pass"}
+          : "Förslag utifrån dina befintliga jobb och deadlines"}
       </p>
+      {!remaining.length && recommendation && <p><strong>{recommendation.application.role} · {recommendation.application.organization}</strong> — {recommendation.next}{recommendation.date ? " · " + recommendation.date : ""}</p>}
       <div className="career-actions">
-        <button
-          className="button primary"
-          onClick={() =>
-            remaining.length
-              ? onStart(remaining[0].id, target)
-              : onChoose(target)
-          }
-        >
-          {remaining.length ? "Börja jobbsökarpasset" : "Välj jobb för passet"}
+        <button className="button primary" onClick={() => {
+          if (remaining.length) onStart(remaining[0].id, target);
+          else if (recommendation) onWork(recommendation.application.id);
+          else onBrowse(hasShortlist ? "shortlist" : "watch");
+        }}>
+          {remaining.length ? "Börja jobbsökarpasset" : recommendation ? "Gör nästa steg" : hasShortlist ? "Välj jobb att söka" : "Sålla nya jobb"}
         </button>
-        {remaining.length > 0 && (
-          <button className="text-button" onClick={() => onChoose(target)}>
-            Ändra valda jobb
-          </button>
+        {(remaining.length > 0 || hasDrafts) && (
+          <button className="text-button" onClick={() => onChoose(target)}>{remaining.length ? "Ändra valda jobb" : "Välj jobb för passet"}</button>
         )}
+        <button className="text-button" onClick={() => onBrowse("watch")}>Till jobbspaningen</button>
       </div>
     </section>
   );

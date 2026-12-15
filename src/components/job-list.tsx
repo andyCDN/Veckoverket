@@ -8,9 +8,8 @@ import {
   type JobRow,
 } from "@/lib/job-workspace";
 import { APPLICATION_STATUSES } from "@/lib/applications";
-import { addDays, planningBoundary } from "@/lib/date";
+import { addDays, planningBoundary, weekNumber } from "@/lib/date";
 import { weeklyJobIds } from "@/lib/job-search";
-import { JobWeeklyFocus } from "./job-weekly-focus";
 import type { JobWorkFilter } from "@/lib/use-job-navigation";
 
 export function JobList({
@@ -21,7 +20,6 @@ export function JobList({
   onWorkFilter,
   onAdd,
   onWatch,
-  onReport,
   onSpontaneous,
   onOpen,
   onPrimary,
@@ -41,7 +39,6 @@ export function JobList({
   onWorkFilter: (filter: JobWorkFilter) => void;
   onAdd: () => void;
   onWatch: () => void;
-  onReport: () => void;
   onSpontaneous: () => void;
   onOpen: (application: JobApplication) => void;
   onPrimary: (row: JobRow) => void;
@@ -106,13 +103,18 @@ export function JobList({
           .toLocaleLowerCase("sv-SE")
           .includes(term),
       ),
-  );
+  ).sort((a, b) => {
+    if (lane !== "todo") return 0;
+    const ai = pickedIds.indexOf(a.application.id), bi = pickedIds.indexOf(b.application.id);
+    return Number(urgent.includes(b)) - Number(urgent.includes(a)) ||
+      (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
+  });
   return (
     <section className="job-workspace stack" aria-label="Jobblista">
       <div className="job-toolbar">
         <div>
           <h2>Mina jobb</h2>
-          <p>Från nya träffar till skickad ansökan och uppföljning.</p>
+          <p>Prioritera veckans jobb direkt i listan. Närmaste deadline går först.</p>
         </div>
         <div className="career-actions">
           <button className="button primary" onClick={onAdd}>
@@ -124,25 +126,6 @@ export function JobList({
         </div>
       </div>
       <section className="career-card stack" aria-label="Jobbsökandets arbetsflöde">
-        <h3>Arbetsflöde</h3>
-        <div className="career-actions">
-          <button type="button" className="button secondary" onClick={onWatch}>
-            1. Hitta och bedöm
-          </button>
-          <button type="button" className="button secondary" onClick={() => chooseWork("draft")}>
-            2. Förbered och sök ({drafts.length})
-          </button>
-          <button type="button" className="button secondary" onClick={() => chooseWork("followup")}>
-            3. Följ upp ({followups.length})
-          </button>
-          <button type="button" className="button secondary" onClick={() => { onWorkFilter("all"); onQuery(""); onLane("waiting"); }}>
-            Bevaka svar ({waiting.length})
-          </button>
-          <button type="button" className="button secondary" onClick={onReport}>
-            4. Rapportera
-          </button>
-        </div>
-        <p className="help">Rapportunderlaget bygger på det du redan registrerat. Inga ansökningar skickas automatiskt.</p>
         {recommendation ? (
           <div className="stack">
             <h4>Rekommenderad nästa insats</h4>
@@ -156,7 +139,7 @@ export function JobList({
             </div>
           </div>
         ) : (
-          <p>Inga öppna arbetsuppgifter att rekommendera. Gå igenom jobbspaningen eller bevaka svar.</p>
+          <div className="stack"><p>Inget jobb kräver en insats just nu.</p><div className="career-actions"><button type="button" className="button primary" onClick={onWatch}>Sålla nya jobb</button></div></div>
         )}
         {expiredDrafts.length > 0 && (
           <div className="stack">
@@ -169,14 +152,12 @@ export function JobList({
           </div>
         )}
       </section>
-      <JobWeeklyFocus
-        week={week}
-        rows={picks}
-        onWeek={onWeek}
-        onPrimary={onPrimary}
-        onToggle={onTogglePick}
-      />
-      {resume && (
+      <section className="career-actions" aria-label="Veckoprioritering">
+        <button type="button" className="text-button" aria-label="Föregående valvecka" onClick={() => onWeek(addDays(week, -7))}>←</button>
+        <p>Vecka {weekNumber(week)} · {picks.length} av 3 prioriterade</p>
+        <button type="button" className="text-button" aria-label="Nästa valvecka" onClick={() => onWeek(addDays(week, 7))}>→</button>
+      </section>
+      {resume && resume.application.id !== recommendation?.application.id && (
         <section className="job-resume" aria-label="Fortsätt där du slutade">
           <div>
             <h3>Fortsätt där du slutade</h3>
@@ -322,9 +303,7 @@ export function JobList({
             <p className="job-row-next">
               <span className="job-field-label">Nästa steg</span>
               {row.next}
-              {row.steps.length > 1 && (
-                <small>+ {row.steps.length - 1} fler i ansökan</small>
-              )}
+
             </p>
             <p
               className={`job-row-date ${lane === "todo" && row.date && row.date <= boundary.date ? "is-due" : ""}`}

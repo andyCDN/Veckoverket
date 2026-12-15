@@ -4,6 +4,7 @@ import { reviewJobFixture } from "./fixtures/job-review";
 import { decodeData } from "../lib/storage";
 import {
   clearJobDecision,
+  reorderShortlist,
   decideWatchJob,
   decisionForJob,
   toggleWeeklyJob,
@@ -210,4 +211,16 @@ it("sparar manuellt urval utan att skapa ansökningar och låter valet ändras",
   expect(later.jobSearch?.decisions?.[0].kind).toBe("later");
   const dismissed = decideWatchJob(selected, job, { kind: "dismissed" }, now);
   expect(dismissed.jobSearch?.decisions?.[0].kind).toBe("dismissed");
+});
+
+it("sparar manuell ordning för valda annonser utan att röra ansökningar eller kalender", () => {
+  const before = jobWorkspaceFixture();
+  const a = reviewJobFixture({url: "https://example.org/a"});
+  const b = reviewJobFixture({url: "https://example.org/b"});
+  const selected = decideWatchJob(decideWatchJob(before, a, {kind: "shortlisted"}, now), b, {kind: "shortlisted"}, now);
+  const next = reorderShortlist(selected, [b.url, a.url, b.url, "https://example.org/not-selected"]);
+  expect(next.jobSearch?.shortlistOrder).toEqual([b.url, a.url]);
+  expect(decodeData(JSON.stringify(next)).jobSearch).toEqual(next.jobSearch);
+  expect(next.applications).toEqual(before.applications);
+  expect(next.weeks).toEqual(before.weeks);
 });

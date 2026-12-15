@@ -437,3 +437,10 @@ it("validerar nya arbetssteg, källor och passköer vid backupinläsning", () =>
     ),
   ).toThrow("arbetssteg");
 });
+
+it("föreslår uppföljning en vecka efter annonsens deadline, inte före idag", () => {
+  expect(suggestedFollowUpDate("2026-12-15", "2026-12-31")).toBe("2027-01-07");
+  expect(suggestedFollowUpDate("2026-12-15", "2026-12-12")).toBe("2026-12-19");
+  expect(suggestedFollowUpDate("2026-12-15", "2026-12-01")).toBe("2026-12-15");
+  expect(suggestedFollowUpDate("2026-12-15", "")).toBe("2026-12-22");
+});

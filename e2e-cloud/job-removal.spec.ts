@@ -6,13 +6,11 @@ import { navigateTo } from "../e2e/navigation";
 
 async function watch(page: Page) {
   await navigateTo(page, "Jobb");
-  await page.getByRole("button", { name: "Jobbspaning", exact: true }).click();
+  await page.getByRole("button", { name: /^Sålla(?: \(|$)/ }).click();
   const region = page.getByRole("region", { name: "Jobbspaning", exact: true });
   await expect(
     region.getByText("Hämtar jobb…", { exact: true }),
   ).not.toBeVisible();
-  const all = region.getByRole("button", { name: /^Att granska/ });
-  if (await all.isVisible()) await all.click();
   return region;
 }
 async function feed(page: Page) {
@@ -84,7 +82,7 @@ for (const width of [1440, 390]) {
         exact: true,
       }),
     ).toHaveCount(0);
-    await expect(results.getByRole("article")).toHaveCount(2);
+    await expect(results.getByRole("article")).toHaveCount(1);
     await page.reload();
     results = await watch(page);
     await expect(
@@ -112,7 +110,7 @@ for (const width of [1440, 390]) {
       name: "Projektledare · Naturvårdsverket",
       exact: true,
     });
-    await expect(results.getByRole("article")).toHaveCount(2);
+    await expect(results.getByRole("article")).toHaveCount(1);
     await job.getByRole("button", { name: "Ointressant", exact: true }).click();
     await expect(job).toHaveCount(0);
     await expect
@@ -147,7 +145,7 @@ for (const width of [1440, 390]) {
         exact: true,
       })
       .click();
-    await expect(results.getByRole("article")).toHaveCount(2);
+    await expect(results.getByRole("article")).toHaveCount(1);
     await expect
       .poll(() => f.documents.get(userA)!.data.dismissedJobUrls)
       .toEqual([]);

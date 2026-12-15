@@ -94,6 +94,7 @@ import { useJobNavigation } from "@/lib/use-job-navigation";
 import {
   clearJobDecision,
   decideWatchJob,
+  reorderShortlist,
   toggleWeeklyJob,
   updateDismissalReason,
 } from "@/lib/job-search";
@@ -124,7 +125,7 @@ type Props = {
   onSessionStart?: (applicationId: string, session: JobSessionRef) => void;
   onWeek: () => void;
   initialActionId?: string;
-  initialTab?: "actions";
+  initialTab?: "actions" | "watch" | "shortlist";
   initialRecord?: {
     kind: "application" | "contact";
     id: string;
@@ -171,6 +172,7 @@ export function CareerView({
   const jobLane = navigation.lane;
   const setJobLane = (lane: JobLane) => updateNavigation({ lane });
   const [cvProfileOpen, setCvProfileOpen] = useState(false);
+  const [watchCount, setWatchCount] = useState<number>();
   const pickWeek = navigation.pickWeek ?? week;
   const [addJobOpen, setAddJobOpen] = useState(false);
   const [spontaneousOpen, setSpontaneousOpen] = useState(false);
@@ -865,6 +867,11 @@ export function CareerView({
     section === "jobs" ? (
       <JobNavigationBar
         tab={tab}
+        watchView={navigation.watchView}
+        watchCount={watchCount}
+        shortlistedCount={(data.jobSearch?.decisions ?? []).filter(d => d.kind === "shortlisted").length}
+        activeCount={applications.filter(a => a.status === "draft").length}
+        onWatchView={(watchView) => updateNavigation({tab: "watch", watchView})}
         context={
           detailedApplication
             ? `Ansökan · ${detailedApplication.role} · ${detailedApplication.organization}`
@@ -880,7 +887,7 @@ export function CareerView({
         back={
           detailedApplication
             ? {
-                label: backLabels[backTarget],
+                label: backTarget === "watch" && navigation.watchView === "shortlist" ? "Till mitt urval" : backLabels[backTarget],
                 onClick: () =>
                   backTarget === "week"
                     ? onWeek()
@@ -969,25 +976,14 @@ export function CareerView({
           jobSearch={data.jobSearch}
           applications={applications}
           dismissedUrls={data.dismissedJobUrls ?? []}
+          onCount={setWatchCount}
+          onOrder={(urls) => onChange(reorderShortlist(data, urls), data)}
           onShortlist={(job) =>
             onChange(decideWatchJob(data, job, { kind: "shortlisted" }), data)
           }
           onDismiss={(job) =>
             onChange(decideWatchJob(data, job, { kind: "dismissed" }), data)
           }
-          onDefer={(job, revisitOn) => {
-            try {
-              onChange(
-                decideWatchJob(data, job, { kind: "later", revisitOn }),
-                data,
-              );
-              return undefined;
-            } catch (error) {
-              return error instanceof Error
-                ? error.message
-                : "Datumet kunde inte sparas.";
-            }
-          }}
           onClearDecision={(url) => onChange(clearJobDecision(data, url), data)}
           onDismissalReason={(url, reason) =>
             onChange(updateDismissalReason(data, url, reason), data)
@@ -1061,8 +1057,7 @@ export function CareerView({
             onLane={setJobLane}
             workFilter={navigation.workFilter ?? "all"}
             onWorkFilter={(workFilter) => updateNavigation({ workFilter })}
-            onWatch={() => setTab("watch")}
-            onReport={() => setTab("report")}
+            onWatch={() => updateNavigation({tab: "watch", watchView: "review"})}
             query={query}
             onQuery={setQuery}
             onAdd={() => {

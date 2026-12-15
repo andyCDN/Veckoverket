@@ -1,10 +1,15 @@
 "use client";
 import { useRef } from "react";
-import type { JobSection } from "@/lib/use-job-navigation";
+import type { JobSection, JobWatchView } from "@/lib/use-job-navigation";
 import styles from "./job-navigation.module.css";
 
 export function JobNavigationBar({
   tab,
+  watchView,
+  watchCount,
+  shortlistedCount,
+  activeCount,
+  onWatchView,
   context,
   onSelect,
   back,
@@ -15,6 +20,11 @@ export function JobNavigationBar({
   onWeek,
 }: {
   tab: string;
+  watchView?: JobWatchView;
+  watchCount?: number;
+  shortlistedCount: number;
+  activeCount: number;
+  onWatchView: (view: JobWatchView) => void;
   context: string;
   onSelect: (tab: JobSection) => void;
   back?: { label: string; onClick: () => void };
@@ -36,39 +46,15 @@ export function JobNavigationBar({
         role="group"
         aria-label="Jobbverktyg"
       >
-        {(
-          [
-            ["applications", "Mina jobb"],
-            ["watch", "Jobbspaning"],
-            ["report", "Rapportunderlag"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className="button secondary"
-            aria-pressed={(tab === "deadlines" ? "applications" : tab) === id}
-            onClick={() => run(() => onSelect(id))}
-          >
-            <span>
-              {id === "watch" ? (
-                <>
-                  Jobb
-                  <wbr />
-                  spaning
-                </>
-              ) : id === "report" ? (
-                <>
-                  Rapport
-                  <wbr />
-                  underlag
-                </>
-              ) : (
-                label
-              )}
-            </span>
-          </button>
-        ))}
+        <button type="button" className="button secondary" aria-pressed={tab === "watch" && watchView !== "shortlist"} onClick={() => run(() => onWatchView("review"))}>
+          Sålla{watchCount !== undefined ? " (" + watchCount + ")" : ""}
+        </button>
+        <button type="button" className="button secondary" aria-pressed={tab === "watch" && watchView === "shortlist"} onClick={() => run(() => onWatchView("shortlist"))}>
+          Välj ({shortlistedCount})
+        </button>
+        <button type="button" className="button secondary" aria-pressed={tab === "applications" || tab === "deadlines"} onClick={() => run(() => onSelect("applications"))}>
+          Sök ({activeCount})
+        </button>
       </div>
       <div className={styles.context}>
         <div className={styles.location}>
@@ -83,6 +69,7 @@ export function JobNavigationBar({
               {back.label}
             </button>
           )}
+          <button type="button" className="text-button" aria-pressed={tab === "report"} onClick={() => run(() => onSelect("report"))}>Rapportunderlag</button>
           <span aria-current="location" className={styles.contextLabel}>
             {context}
           </span>
