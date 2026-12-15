@@ -63,9 +63,9 @@ export function ApplicationSent({
           kalenderutfall behålls. Inget nytt kalenderpass bokas.
         </p>
         <p className="help">
-          {application.deadline && application.deadline >= today()
-            ? "Förslag: en vecka efter sista ansökningsdag (" + application.deadline + ")."
-            : "Förslag: om en vecka eftersom en framtida sista ansökningsdag saknas."} Ändra datumet om arbetsgivaren har angett när du får besked.
+          {application.deadline
+            ? "Förslag: en vecka efter sista ansökningsdag (" + application.deadline + "), tidigast idag."
+            : "Förslag: om en vecka eftersom sista ansökningsdag saknas."} Ändra datumet om arbetsgivaren har angett när du får besked.
         </p>
         {date && (
           <button
