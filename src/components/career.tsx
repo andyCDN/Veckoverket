@@ -1291,7 +1291,10 @@ export function CareerView({
           }}
           onMerge={(id, incoming) => {
             try {
-              const next = mergeJobAdvertisement(data, id, incoming);
+              const merged = mergeJobAdvertisement(data, id, incoming);
+              const next = captureSeed?.advertisement?.url
+                ? clearJobDecision(merged, captureSeed.advertisement.url)
+                : merged;
               onChange(next, data);
               setAddJobOpen(false);
               setCaptureSeed(undefined);
@@ -1311,11 +1314,14 @@ export function CareerView({
             }
           }}
           onSave={(a) => {
+            const saved = {
+              ...data,
+              applications: [...applications, saveApplication(undefined, a)],
+            };
             onChange(
-              {
-                ...data,
-                applications: [...applications, saveApplication(undefined, a)],
-              },
+              captureSeed?.advertisement?.url
+                ? clearJobDecision(saved, captureSeed.advertisement.url)
+                : saved,
               data,
             );
             setAddJobOpen(false);
