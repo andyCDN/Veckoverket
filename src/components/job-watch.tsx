@@ -36,6 +36,7 @@ export function JobWatch({
   applications,
   dismissedUrls,
   onSave,
+  onShortlist,
   onDismiss,
   onRestore,
   jobSearch,
@@ -50,6 +51,7 @@ export function JobWatch({
   applications: JobApplication[];
   dismissedUrls: string[];
   onSave: (job: JobApplication) => void;
+  onShortlist: (job: JobWatchJob) => void;
   onDismiss: (job: JobWatchJob) => void;
   onRestore: (url?: string) => void;
   jobSearch?: JobSearchData;
@@ -72,6 +74,7 @@ export function JobWatch({
   const [decisionMessage, setDecisionMessage] = useState("");
   const excludedSelected = view === "excluded";
   const showAll = view === "review";
+  const showShortlist = view === "shortlist";
   useEffect(() => {
     const timer = setInterval(() => setCurrentDate(today()), 60000);
     return () => clearInterval(timer);
@@ -147,9 +150,21 @@ export function JobWatch({
       ),
   );
   const decisions = jobSearch?.decisions ?? [];
+  const selected = decisions.filter(
+    (decision) => decision.kind === "shortlisted" &&
+      ![decision.url, ...decision.additionalUrls].some(
+        (url) => seen.has(key(url)) || hidden.has(key(url)),
+      ),
+  );
+  const shortlistedJobs = selected.map((decision): JobWatchJob =>
+    candidates.find((job) => decisionForJob([decision], watchJobUrls(job))) ??
+    { ...decision, location: "", summary: "" },
+  );
+  const shortlist = orderedJobReviews(shortlistedJobs, applications, jobSearch);
   const visible = candidates.filter((job) => {
     const decision = decisionForJob(decisions, watchJobUrls(job));
-    return decision?.kind !== "later" || decision.revisitOn! <= currentDate;
+    return decision?.kind !== "shortlisted" &&
+      (decision?.kind !== "later" || decision.revisitOn! <= currentDate);
   });
   const deferred = decisions.filter(
     (decision) =>
@@ -185,7 +200,9 @@ export function JobWatch({
     ...returning,
     ...priorities.filter((row) => !returning.includes(row)),
   ];
-  const showing = showExcluded
+  const showing = showShortlist
+    ? shortlist
+    : showExcluded
     ? excluded
     : showAll
       ? toReview
@@ -195,6 +212,7 @@ export function JobWatch({
       <div className="job-toolbar">
         <div>
           <h2>Jobbspaning</h2>
+          <p>Sålla först: markera intressanta jobb. Ta sedan vidare från ditt urval när du vill börja en ansökan.</p>
           <p>
             {feed?.updatedAt
               ? "Senast uppdaterad: " + localTime(feed.updatedAt)
@@ -322,22 +340,11 @@ export function JobWatch({
                           setDecisionMessage(
                             `${decision.role} visas bland träffarna igen.`,
                           );
-                        } else
-                          onSave({
-                            id: uid(),
-                            role: decision.role,
-                            organization: decision.organization,
-                            deadline: decision.deadline,
-                            status: "draft",
-                            nextAction: "Förbered ansökan",
-                            followUpDate: "",
-                            notes: "",
-                            advertisement: {
-                              url: decision.url,
-                              additionalUrls: decision.additionalUrls,
-                              text: "",
-                            },
-                          });
+                        } else {
+                          onShortlist({ ...decision, location: "", summary: "" });
+                          setDecisionMessage("Annonsen saknas i senaste hämtningen och har lagts i ditt urval för kontroll.");
+                          onView("shortlist");
+                        }
                       }}
                     >
                       Bedöm nu
@@ -367,10 +374,10 @@ export function JobWatch({
           </ul>
         </details>
       )}
-      {!loading && !error && feed?.updatedAt && !visible.length && (
+      {!loading && !error && feed?.updatedAt && !visible.length && !showShortlist && (
         <p>Inga nya öppna jobb att visa.</p>
       )}
-      {!loading && !!visible.length && (
+      {!loading && (
         <div className="job-review-overview stack">
           <p>
             <strong>{Math.min(8, startJobs.length)} jobb att börja med</strong>{" "}
@@ -380,8 +387,8 @@ export function JobWatch({
             <p>
               {excluded.length} jobb är automatiskt bortsorterade på grund av
               yrkesinriktning, placering eller ett krav som du markerat utan
-              CV-stöd. Under Bortsorterade kan du se orsaken och ta vidare ett
-              jobb ändå.
+              CV-stöd. Under Bortsorterade kan du se orsaken och markera ett
+              jobb som intressant ändå.
             </p>
           )}
           {returning.length > 0 && (
@@ -409,17 +416,24 @@ export function JobWatch({
           >
             <button
               className="button secondary"
-              aria-pressed={!showAll && !showExcluded}
+              aria-pressed={!showAll && !showExcluded && !showShortlist}
               onClick={() => onView("priority")}
             >
               Prioriterade
             </button>
             <button
               className="button secondary"
-              aria-pressed={showAll && !showExcluded}
+              aria-pressed={showAll && !showExcluded && !showShortlist}
               onClick={() => onView("review")}
             >
               Att granska ({toReview.length})
+            </button>
+            <button
+              className="button secondary"
+              aria-pressed={showShortlist}
+              onClick={() => onView("shortlist")}
+            >
+              Mitt urval ({shortlist.length})
             </button>
             {excluded.length > 0 && (
               <button
@@ -431,7 +445,9 @@ export function JobWatch({
               </button>
             )}
           </div>
-          {!showExcluded && !showAll && !startJobs.length && (
+          {showShortlist && <p>Här finns de jobb du själv valt ut. Inget ansökningsutkast skapas förrän du väljer Ta vidare.</p>}
+          {showShortlist && !shortlist.length && <p>Ditt urval är tomt. Markera Intressant bland träffarna.</p>}
+          {!showExcluded && !showAll && !showShortlist && !startJobs.length && (
             <p>
               {toReview.length
                 ? "Inga tydliga förslag efter granskningen. Välj Att granska för att gå igenom osäkra träffar."
@@ -447,6 +463,8 @@ export function JobWatch({
           aria-label={`${j.role} · ${j.organization}`}
         >
           <h3>{j.role}</h3>
+          {showShortlist && !candidates.some((job) => decisionForJob(selected.filter((d) => decisionForJob([d], watchJobUrls(j))), watchJobUrls(job))) && <p className="help">Annonsen finns inte i senaste hämtningen. Kontrollera originallänken innan du går vidare.</p>}
+          {showShortlist && j.deadline && j.deadline < currentDate && <p className="help">Sista ansökningsdag har passerat.</p>}
           <p>
             {j.organization} · {j.location}
           </p>
@@ -554,8 +572,10 @@ export function JobWatch({
             >
               Öppna annons
             </a>
+            {showShortlist ? (
             <button
               className="button primary"
+              disabled={!!j.deadline && j.deadline < currentDate}
               onClick={() =>
                 onSave({
                   id: uid(),
@@ -584,6 +604,16 @@ export function JobWatch({
             >
               Ta vidare
             </button>
+            ) : (
+              <button className="button primary" onClick={() => {
+                onShortlist(j);
+                setDecisionMessage(j.role + " har lagts i Mitt urval.");
+              }}>Intressant</button>
+            )}
+            {showShortlist && <button className="text-button" onClick={() => {
+              onClearDecision(j.url);
+              setDecisionMessage(j.role + " har tagits bort från urvalet.");
+            }}>Tillbaka till träffar</button>}
             <button
               className="button secondary"
               disabled={!!j.deadline && j.deadline <= currentDate}
