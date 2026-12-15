@@ -538,11 +538,11 @@ export function parseJobTechHit(ad, source, remote = false) {
   const organization = clean(ad.employer?.name || ad.employer?.workplace ||
     (typeof ad.employer === "string" ? ad.employer : "") || ad.employer_name);
   const location = clean([address.municipality || address.city || address.region ||
-    (typeof ad.location === "string" ? ad.location : ""), remote ? "Distans (sökfilter)" : ""].filter(Boolean).join(" · "));
+    (typeof ad.location === "string" ? ad.location : ""), remote ? "Möjlig distans (sökfilter)" : ""].filter(Boolean).join(" · "));
   const text = typeof ad.description?.text === "string" ? ad.description.text.trim().slice(0, 60000) :
     typeof ad.description === "string" ? ad.description.trim().slice(0, 60000) :
     htmlText(ad.description?.text_formatted);
-  const deadline = ad.application_deadline ? date(String(ad.application_deadline)) : "";
+  const deadline = ad.application_deadline ? date(String(ad.application_deadline).slice(0, 10)) : "";
   if (!role || !organization || !location) return null;
   const applicationUrl = linked ? undefined : safeApplicationUrl(ad.application_details?.url, url);
   return {
@@ -587,7 +587,9 @@ export async function scanJobTechSource(source, day, read, terms = searchTerms) 
     }
     return found;
   });
-  return [...new Map(results.flat().map(job => [job.url, job])).values()];
+  const unique = new Map();
+  for (const job of results.flat()) if (!unique.has(job.url)) unique.set(job.url, job);
+  return [...unique.values()];
 }
 
 export async function scanWatchSource(source, day, read = fetchSourcePage) {
