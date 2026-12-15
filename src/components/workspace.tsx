@@ -1821,7 +1821,7 @@ export function Workspace({
                     week={week}
                     onChoose={(target) => setJobSessionEditing({ target })}
                     onStart={startJobSession}
-                    onWork={(id) => startDailyFocus({kind: "application", id})}
+                    onWork={(id) => startDailyFocus({kind: "application", id, title: data.applications?.find(job => job.id === id)?.role ?? "Jobb"})}
                     onBrowse={(tab) => { setCareerEntry({id: "job-session:" + tab, tab}); navigate("career"); }}
                   />
                   <DailyStart
