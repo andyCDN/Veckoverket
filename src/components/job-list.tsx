@@ -10,7 +10,7 @@ import {
 import { APPLICATION_STATUSES } from "@/lib/applications";
 import { addDays, planningBoundary } from "@/lib/date";
 import { weeklyJobIds } from "@/lib/job-search";
-import { JobWeeklyFocus } from "./job-weekly-focus";
+import { addDays as shiftDate, weekNumber } from "@/lib/date";
 import type { JobWorkFilter } from "@/lib/use-job-navigation";
 
 export function JobList({
@@ -106,13 +106,18 @@ export function JobList({
           .toLocaleLowerCase("sv-SE")
           .includes(term),
       ),
-  );
+  ).sort((a, b) => {
+    if (lane !== "todo") return 0;
+    const ai = pickedIds.indexOf(a.application.id), bi = pickedIds.indexOf(b.application.id);
+    return Number(urgent.includes(b)) - Number(urgent.includes(a)) ||
+      (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
+  });
   return (
     <section className="job-workspace stack" aria-label="Jobblista">
       <div className="job-toolbar">
         <div>
           <h2>Mina jobb</h2>
-          <p>Från nya träffar till skickad ansökan och uppföljning.</p>
+          <p>Prioritera veckans jobb direkt i listan. Närmaste deadline går först.</p>
         </div>
         <div className="career-actions">
           <button className="button primary" onClick={onAdd}>
@@ -169,13 +174,11 @@ export function JobList({
           </div>
         )}
       </section>
-      <JobWeeklyFocus
-        week={week}
-        rows={picks}
-        onWeek={onWeek}
-        onPrimary={onPrimary}
-        onToggle={onTogglePick}
-      />
+      <div className="career-actions" aria-label="Veckoprioritering">
+        <button type="button" className="text-button" aria-label="Föregående valvecka" onClick={() => onWeek(shiftDate(week, -7))}>←</button>
+        <p>Vecka {weekNumber(week)} · {picks.length} av 3 prioriterade</p>
+        <button type="button" className="text-button" aria-label="Nästa valvecka" onClick={() => onWeek(shiftDate(week, 7))}>→</button>
+      </div>
       {resume && (
         <section className="job-resume" aria-label="Fortsätt där du slutade">
           <div>
@@ -322,9 +325,7 @@ export function JobList({
             <p className="job-row-next">
               <span className="job-field-label">Nästa steg</span>
               {row.next}
-              {row.steps.length > 1 && (
-                <small>+ {row.steps.length - 1} fler i ansökan</small>
-              )}
+
             </p>
             <p
               className={`job-row-date ${lane === "todo" && row.date && row.date <= boundary.date ? "is-due" : ""}`}
