@@ -154,6 +154,12 @@ export function updateDismissalReason(
   return saveDecision(data, { ...rest, ...(reason ? { reason } : {}) });
 }
 
+export function reorderShortlist(data: AppData, urls: string[]): AppData {
+  const valid = new Set((data.jobSearch?.decisions ?? []).filter(d => d.kind === "shortlisted").map(d => jobUrlKey(d.url)));
+  const order = [...new Set(urls.map(jobUrlKey).filter((url): url is string => !!url && valid.has(url)))].slice(0, 1000);
+  return { ...data, jobSearch: { ...data.jobSearch, shortlistOrder: order } };
+}
+
 export function validateJobSearchData(
   value: unknown,
 ): asserts value is JobSearchData | undefined {
@@ -201,6 +207,7 @@ export function validateJobSearchData(
       )
         fail();
   }
+  if (data.shortlistOrder !== undefined && (!Array.isArray(data.shortlistOrder) || data.shortlistOrder.length > 1000 || data.shortlistOrder.some(v => !url(v)) || new Set(data.shortlistOrder).size !== data.shortlistOrder.length)) fail();
   if (data.decisions !== undefined) {
     if (!Array.isArray(data.decisions) || data.decisions.length > 1000) fail();
     const seen = new Set<string>();
