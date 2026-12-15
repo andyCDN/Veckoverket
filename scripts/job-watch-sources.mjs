@@ -672,7 +672,9 @@ export function parseOffentligaAdvertisement(html, job) {
   }
   const titles = [structured?.title, $("h1").first().text(), $("h2").first().text(), $("title").text()].filter(Boolean).map(normalize);
   if (!titles.some(title => title.includes(normalize(job.role)))) throw new Error("Offentliga Jobbs annonsrubrik stämmer inte med listan.");
-  const content = structured?.description ? htmlText(structured.description) : htmlText($("main").html() || $("body").html());
+  const body = $("main").length ? $("main").first().clone() : $("body").clone();
+  body.find("nav,header,footer,aside,.breadcrumb").remove();
+  const content = structured?.description ? htmlText(structured.description) : htmlText(body.html());
   if (content.length < 180) throw new Error("Offentliga Jobbs annonstext saknas.");
   const application = $("a[href]").toArray().find(el => /^(?:ansök(?: nu| här| till tjänsten)?|sök jobbet)$/iu.test(clean($(el).text())));
   const applicationUrl = safeApplicationUrl(application ? $(application).attr("href") : "", job.url);
@@ -692,8 +694,7 @@ async function scanOffentligaDirect(source, day) {
       await page.waitForFunction(() => Array.from(document.querySelectorAll("tr")).some(tr => /\d{4}-\d{2}-\d{2}/.test(tr.innerText)),{},{timeout:20000});
       const listing = parseOffentligaListing(await page.content());
       if (!listing.rows) throw new Error("Offentliga Jobbs publika annonslista saknas.");
-      const signature = await page.locator("tr").allTextContents();
-      const id = signature.join("|");
+      const id = await page.locator("tr").evaluateAll(rows=>rows.map(tr=>tr.textContent).join("|"));
       if (signatures.has(id)) throw new Error("Offentliga Jobbs sidindelning upprepade samma sida.");
       signatures.add(id);
       // Where the portal uses JavaScript instead of a link, click the title
@@ -707,7 +708,7 @@ async function scanOffentligaDirect(source, day) {
           const popupPromise=page.waitForEvent("popup",{timeout:8000}).catch(()=>null);
           const navPromise=page.waitForURL(url=>url.href!==before,{timeout:8000}).then(()=>page).catch(()=>null);
           await title.click({timeout:8000});
-          const target=await Promise.race([popupPromise,navPromise]);
+          const target=await Promise.any([popupPromise.then(x=>x||Promise.reject(new Error("no popup"))),navPromise.then(x=>x||Promise.reject(new Error("no navigation")))]).catch(()=>null);
           if (!target) throw new Error("Offentliga Jobbs annonslänk kunde inte öppnas: "+job.role);
           await target.waitForLoadState("domcontentloaded");
           job.url=offentligAdUrl(target.url());
