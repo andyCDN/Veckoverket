@@ -12,6 +12,7 @@ import { applicationAdvertisementUrls } from "@/lib/job-identity";
 import {
   JOB_WATCH_SOURCES,
   JOB_WATCH_PROFILE,
+  isStockholmLocation,
   type JobWatchFeed,
   type JobWatchJob,
 } from "@/lib/job-watch-config";
@@ -137,7 +138,7 @@ export function JobWatch({
     applications.flatMap(applicationAdvertisementUrls).map(key),
   );
   const hidden = new Set([...dismissedUrls, ...legacyHidden].map(key));
-  const candidates = uniqueWatchJobs(feed?.jobs ?? []).filter(
+  const candidates = uniqueWatchJobs((feed?.jobs ?? []).filter(j => isStockholmLocation(j.location))).filter(
     (j) =>
       (!j.deadline || j.deadline >= currentDate) &&
       !watchJobUrls(j).some(
