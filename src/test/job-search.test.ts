@@ -195,3 +195,19 @@ describe("backup med jobbsökarval", () => {
       decodeData(JSON.stringify(jobWorkspaceFixture())),
     ).not.toThrow());
 });
+
+it("sparar manuellt urval utan att skapa ansökningar och låter valet ändras", () => {
+  const before = jobWorkspaceFixture();
+  const job = reviewJobFixture({ additionalUrls: ["https://example.org/alias"] });
+  const selected = decideWatchJob(before, job, { kind: "shortlisted" }, now);
+  expect(selected.applications).toEqual(before.applications);
+  expect(selected.weeks).toEqual(before.weeks);
+  expect(decisionForJob(selected.jobSearch?.decisions, ["https://example.org/alias"])).toMatchObject({ kind: "shortlisted" });
+  expect(decodeData(JSON.stringify(selected)).jobSearch).toEqual(selected.jobSearch);
+  expect(clearJobDecision(selected, job.url).jobSearch?.decisions).toEqual([]);
+  const later = decideWatchJob(selected, job, { kind: "later", revisitOn: "2026-11-25" }, now);
+  expect(later.jobSearch?.decisions).toHaveLength(1);
+  expect(later.jobSearch?.decisions?.[0].kind).toBe("later");
+  const dismissed = decideWatchJob(selected, job, { kind: "dismissed" }, now);
+  expect(dismissed.jobSearch?.decisions?.[0].kind).toBe("dismissed");
+});

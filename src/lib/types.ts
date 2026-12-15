@@ -290,7 +290,7 @@ export type JobWatchDecision = {
   role: string;
   organization: string;
   deadline: string;
-  kind: "later" | "dismissed";
+  kind: "later" | "dismissed" | "shortlisted";
   revisitOn?: string;
   reason?: "role" | "requirements" | "location" | "other";
   decidedAt: string;

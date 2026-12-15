@@ -87,6 +87,7 @@ export function decideWatchJob(
   data: AppData,
   job: JobWatchJob,
   choice:
+    | { kind: "shortlisted" }
     | { kind: "later"; revisitOn: string }
     | { kind: "dismissed"; reason?: JobWatchDecision["reason"] },
   now = new Date(),
@@ -216,7 +217,7 @@ export function validateJobSearchData(
           d.deadline === "" ||
           (typeof d.deadline === "string" && isLocalDate(d.deadline))
         ) ||
-        !["later", "dismissed"].includes(d.kind) ||
+        !["later", "dismissed", "shortlisted"].includes(d.kind) ||
         !text(d.decidedAt, 100) ||
         !Number.isFinite(Date.parse(d.decidedAt)) ||
         (d.kind === "later" &&

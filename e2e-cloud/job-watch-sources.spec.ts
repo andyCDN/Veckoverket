@@ -111,6 +111,14 @@ for (const [width, selectedJob] of [
         name: `${selectedJob.role} · ${selectedJob.organization}`,
         exact: true,
       })
+      .getByRole("button", { name: "Intressant", exact: true })
+      .click();
+    await page.getByRole("region", { name: "Jobbspaning", exact: true }).getByRole("button", { name: /^Mitt urval/ }).click();
+    await watch
+      .getByRole("article", {
+        name: `${selectedJob.role} · ${selectedJob.organization}`,
+        exact: true,
+      })
       .getByRole("button", { name: "Ta vidare", exact: true })
       .click();
     const detail = page.getByRole("region", {

@@ -171,7 +171,7 @@ for (const width of [1440, 390]) {
     expect(f.errors).toEqual([]);
   });
 
-  test(`jobb från spaningen återgår till samma granskningsfilter även efter omladdning ${width}`, async ({
+  test(`jobb från spaningen återgår till samma urval även efter omladdning ${width}`, async ({
     page,
   }) => {
     const { f, data } = await setup(page, width);
@@ -183,6 +183,14 @@ for (const width of [1440, 390]) {
       exact: true,
     });
     await watch.getByRole("button", { name: /^Att granska/ }).click();
+    await watch
+      .getByRole("article", {
+        name: "Politiskt sakkunnig · Förbundet",
+        exact: true,
+      })
+      .getByRole("button", { name: "Intressant", exact: true })
+      .click();
+    await page.getByRole("region", { name: "Jobbspaning", exact: true }).getByRole("button", { name: /^Mitt urval/ }).click();
     await watch
       .getByRole("article", {
         name: "Politiskt sakkunnig · Förbundet",
@@ -208,8 +216,9 @@ for (const width of [1440, 390]) {
       .click();
     await assertNavigation(page, "Jobbspaning");
     await expect(
-      watch.getByRole("button", { name: /^Att granska/ }),
+      watch.getByRole("button", { name: /^Mitt urval/ }),
     ).toHaveAttribute("aria-pressed", "true");
+    await watch.getByRole("button", { name: /^Att granska/ }).click();
     await expect(
       watch.getByRole("article", {
         name: "Utredare · Myndigheten",
