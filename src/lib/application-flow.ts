@@ -21,8 +21,9 @@ export function applicationStage(job: JobApplication) {
     : ("apply" as const);
 }
 export function suggestedFollowUpDate(date = today(), deadline?: string) {
-  const base = deadline && isLocalDate(deadline) && deadline > date ? deadline : date;
-  return addDays(base, 7);
+  if (!deadline || !isLocalDate(deadline)) return addDays(date, 7);
+  const proposed = addDays(deadline, 7);
+  return proposed < date ? date : proposed;
 }
 export function applicationNextStep(job: JobApplication) {
   const stage = applicationStage(job);
