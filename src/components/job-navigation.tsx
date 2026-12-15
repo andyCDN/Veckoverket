@@ -6,6 +6,7 @@ import styles from "./job-navigation.module.css";
 export function JobNavigationBar({
   tab,
   watchView,
+  watchCount,
   shortlistedCount,
   activeCount,
   onWatchView,
@@ -20,6 +21,7 @@ export function JobNavigationBar({
 }: {
   tab: string;
   watchView?: JobWatchView;
+  watchCount?: number;
   shortlistedCount: number;
   activeCount: number;
   onWatchView: (view: JobWatchView) => void;
@@ -45,7 +47,7 @@ export function JobNavigationBar({
         aria-label="Jobbverktyg"
       >
         <button type="button" className="button secondary" aria-pressed={tab === "watch" && watchView !== "shortlist"} onClick={() => run(() => onWatchView("review"))}>
-          Sålla
+          Sålla{watchCount !== undefined ? " (" + watchCount + ")" : ""}
         </button>
         <button type="button" className="button secondary" aria-pressed={tab === "watch" && watchView === "shortlist"} onClick={() => run(() => onWatchView("shortlist"))}>
           Välj ({shortlistedCount})
