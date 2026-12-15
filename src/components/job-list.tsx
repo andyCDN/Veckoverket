@@ -8,7 +8,7 @@ import {
   type JobRow,
 } from "@/lib/job-workspace";
 import { APPLICATION_STATUSES } from "@/lib/applications";
-import { planningBoundary } from "@/lib/date";
+import { addDays, planningBoundary } from "@/lib/date";
 import { weeklyJobIds } from "@/lib/job-search";
 import { JobWeeklyFocus } from "./job-weekly-focus";
 
@@ -17,6 +17,8 @@ export function JobList({
   lane,
   onLane,
   onAdd,
+  onWatch,
+  onReport,
   onSpontaneous,
   onOpen,
   onPrimary,
@@ -33,6 +35,8 @@ export function JobList({
   lane: JobLane;
   onLane: (lane: JobLane) => void;
   onAdd: () => void;
+  onWatch: () => void;
+  onReport: () => void;
   onSpontaneous: () => void;
   onOpen: (application: JobApplication) => void;
   onPrimary: (row: JobRow) => void;
@@ -51,10 +55,32 @@ export function JobList({
     return () => clearInterval(timer);
   }, []);
   const rows = jobWorkspace(data, boundary);
+  const [workFilter, setWorkFilter] = useState<"all" | "draft" | "followup" | "expired">("all");
+  const expired = (row: JobRow) =>
+    row.application.status === "draft" &&
+    Boolean(row.application.deadline && row.application.deadline < boundary.date);
+  const todo = rows.filter((row) => row.lane === "todo");
+  const drafts = todo.filter((row) => row.application.status === "draft" && !expired(row));
+  const followups = todo.filter((row) => row.application.status !== "draft");
+  const expiredDrafts = todo.filter(expired);
+  const waiting = rows.filter((row) => row.lane === "waiting");
+  const urgent = todo.filter((row) =>
+    !expired(row) && Boolean(row.date && row.date <= addDays(boundary.date, 3)),
+  );
+  const chooseWork = (filter: typeof workFilter) => {
+    setWorkFilter(filter);
+    onQuery("");
+    onLane("todo");
+  };
   const pickedIds = weeklyJobIds(data, week);
   const picks = pickedIds.flatMap((id) =>
     rows.filter((row) => row.application.id === id),
   );
+  // Prefer imminent deadlines, then this week's selected jobs.
+  // Expired drafts need manual review, never a suggestion to submit.
+  const recommendation = urgent[0] ??
+    picks.find((row) => row.lane === "todo" && !expired(row)) ??
+    todo.find((row) => !expired(row));
   const resume = rows.find(
     (row) => row.application.id === resumeId && row.lane !== "closed",
   );
@@ -66,6 +92,11 @@ export function JobList({
   const visible = rows.filter(
     (row) =>
       row.lane === lane &&
+      (lane !== "todo" ||
+        workFilter === "all" ||
+        (workFilter === "draft" && drafts.includes(row)) ||
+        (workFilter === "followup" && followups.includes(row)) ||
+        (workFilter === "expired" && expiredDrafts.includes(row))) &&
       terms.every((term) =>
         `${row.application.role} ${row.application.organization} ${row.next} ${row.steps.map((s) => s.title).join(" ")}`
           .toLocaleLowerCase("sv-SE")
@@ -77,7 +108,7 @@ export function JobList({
       <div className="job-toolbar">
         <div>
           <h2>Mina jobb</h2>
-          <p>Jobbet och nästa steg på samma rad.</p>
+          <p>Från nya träffar till skickad ansökan och uppföljning.</p>
         </div>
         <div className="career-actions">
           <button className="button primary" onClick={onAdd}>
@@ -88,6 +119,52 @@ export function JobList({
           </button>
         </div>
       </div>
+      <section className="career-card stack" aria-label="Jobbsökandets arbetsflöde">
+        <h3>Arbetsflöde</h3>
+        <div className="career-actions">
+          <button type="button" className="button secondary" onClick={onWatch}>
+            1. Hitta och bedöm
+          </button>
+          <button type="button" className="button secondary" onClick={() => chooseWork("draft")}>
+            2. Förbered och sök ({drafts.length})
+          </button>
+          <button type="button" className="button secondary" onClick={() => chooseWork("followup")}>
+            3. Följ upp ({followups.length})
+          </button>
+          <button type="button" className="button secondary" onClick={() => { setWorkFilter("all"); onQuery(""); onLane("waiting"); }}>
+            Bevaka svar ({waiting.length})
+          </button>
+          <button type="button" className="button secondary" onClick={onReport}>
+            4. Rapportera
+          </button>
+        </div>
+        <p className="help">Rapportunderlaget bygger på det du redan registrerat. Inga ansökningar skickas automatiskt.</p>
+        {recommendation ? (
+          <div className="stack">
+            <h4>Rekommenderad nästa insats</h4>
+            <p><strong>{recommendation.application.role}</strong> · {recommendation.application.organization}</p>
+            <p>{recommendation.next}{recommendation.date ? " · " + recommendation.date : ""}</p>
+            <p className="help">{urgent.includes(recommendation) ? "Nära deadline eller dags för uppföljning." : picks.includes(recommendation) ? "Ett av veckans valda jobb." : "Nästa öppna arbetsuppgift."}</p>
+            <div className="career-actions">
+              <button type="button" className="button primary" onClick={() => onPrimary(recommendation)}>
+                Arbeta med rekommenderat jobb
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p>Inga öppna arbetsuppgifter att rekommendera. Gå igenom jobbspaningen eller bevaka svar.</p>
+        )}
+        {expiredDrafts.length > 0 && (
+          <div className="stack">
+            <p><strong>{expiredDrafts.length} utkast med passerad ansökningsdag.</strong> Kontrollera om tjänsten fortfarande är öppen eller avsluta utkastet.</p>
+            <div className="career-actions">
+              <button type="button" className="button secondary" onClick={() => chooseWork("expired")}>
+                Granska passerade deadlines
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
       <JobWeeklyFocus
         week={week}
         rows={picks}
@@ -124,7 +201,7 @@ export function JobList({
               key={key}
               className="button secondary"
               aria-pressed={lane === key}
-              onClick={() => onLane(key)}
+              onClick={() => { setWorkFilter("all"); onLane(key); }}
             >
               {label}{" "}
               <span>({rows.filter((row) => row.lane === key).length})</span>
@@ -139,6 +216,20 @@ export function JobList({
             ? "Här ligger väntan och framtida bevakningar. Jobbet flyttas till Att göra när det är dags att följa upp."
             : "Avslag och avslutade processer finns kvar med dokument och historik."}
       </p>
+      {lane === "todo" && (
+        <label className="job-search">
+          Typ av nästa steg
+          <select value={workFilter} onChange={(event) => {
+            const value = event.target.value;
+            if (value === "all" || value === "draft" || value === "followup" || value === "expired") setWorkFilter(value);
+          }}>
+            <option value="all">Alla arbetsuppgifter ({todo.length})</option>
+            <option value="draft">Förberedelser ({drafts.length})</option>
+            <option value="followup">Uppföljning och intervjuer ({followups.length})</option>
+            <option value="expired">Passerade deadlines ({expiredDrafts.length})</option>
+          </select>
+        </label>
+      )}
       <label className="job-search">
         Sök jobb
         <input
@@ -164,7 +255,7 @@ export function JobList({
             {query
               ? "Inga jobb matchar sökningen."
               : lane === "todo"
-                ? "Inget jobb kräver en insats här just nu."
+                ? workFilter === "all" ? "Inget jobb kräver en insats här just nu." : "Inga jobb i det valda arbetssteget."
                 : "Inga jobb i det här läget."}
           </p>
           {query && (
@@ -200,6 +291,7 @@ export function JobList({
                 </button>
               </h3>
               <p>{row.application.organization}</p>
+              {expired(row) && <p className="help">Ansökningsdagen har passerat – kontrollera annonsen.</p>}
               {row.application.applicationType === "spontaneous" && (
                 <p className="help">Spontanansökan</p>
               )}
