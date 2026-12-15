@@ -553,6 +553,24 @@ export function parseJobTechHit(ad, source, remote = false) {
   };
 }
 
+export function qualifiedWatchJob(job) {
+  const title = job.role || "", text = job.text || "", loc = (job.location || "").replace(/ · Möjlig distans \(sökfilter\)/u,"");
+  const hard = /biomedicinsk|(?:it|teknisk|tekniska|bygg|installations|produktions|elektronik|embedded|elkraft|kalkyl|fastighet|anläggnings|gis|data|system|sase|zero trust|infrastruktur)[- ]*(?:projektled|projektchef|samordn|strateg|analytik|handlägg)|(?:projektled|projektchef|samordn|strateg|analytik|handlägg).{0,35}(?:inom it\b|bygg\b|mark och anläggning|fastighet|datacenter|geoteknik|elkraft|teknisk verifiering|tvärbanan|expressbuss|teknisk drift|reservdelslogistik)|underrättelse|vid must|terrorismsektion|toxikolog|miljöriskbedöm|regulatorisk handlägg|förvar|bistånd|insatser äldre|inköp|upphandling|aml|kyc|kvantitativ|redovisning|bygglov|geoteknik|transportavtal|sambandscentral|teknisk sakkunnig|sakkunnig inom el|laborator|smittskydd|zoonos|veterinär|suicidutred|elektromagnet|kärnavfallsfinansiering|facility management|reservdels|fastighets|försvarsindustrin|läkemedelsformulering|konstruktion|kalkylator|sälj|löne|rekryteringskonsult|butik|restaurant|restaurang|hemtjänst|tandvård|kundservice|habiliteringscenter|informationssäkerhet|tillämpad ai|statistiker|funktionsnedsättning vikariat/i;
+  if(hard.test(title)) return false;
+  const local = /stockholm|sundbyberg|solna|nacka|huddinge|haninge|tyresö|täby|danderyd|lidingö|sollentuna|järfälla|botkyrka|södertälje|salem|vaxholm|värmdö|vallentuna|upplands|sigtuna|nynäshamn|norrtälje|ekerö|österåker|bromma|farsta|kista|hägersten|älvsjö|skarpnäck|skärholmen|vällingby|hässelby|spånga|enskede/i;
+  if(!local.test(loc)&&!/helt på distans|100\s*%\s*(?:på )?distans|var som helst i sverige|fully remote|placeringsort.{0,100}stockholm|tjänstgöringsställe.{0,100}stockholm/i.test(text))return false;
+  const section = text.match(/(?:^|\n)\s*(?:kvalifikationer|din bakgrund|din profil|vem söker vi|vi söker dig som har|vi söker dig som|kravprofil|krav:)[\s\S]{0,3500}/i)?.[0]||"";
+  const required = section.split(/(?:^|\n)\s*(?:det är meriterande|meriterande|följande är meriterande|vi ser gärna|vi ser det som meriterande|dina egenskaper|om arbetsplatsen)/i)[0];
+  const broad = /statsvetenskap|samhällsvetenskap|kommunikationsvetenskap|samhällsinriktning|samhällsvetenskaplig|politisk[t]? styrd|offentlig förvaltning/i;
+  const narrow = /juristexamen|socionomexamen|doktorsexamen|legitimation som|civilingenjörsexamen|sjuksköterskeexamen|läkarexamen|veterinärexamen|(?:examen|utbildning).{0,100}(?:datateknik|systemvetenskap|datavetenskap|toxikologi|biomedicin|elkraft)|(?:erfarenhet|kunskap).{0,100}(?:kubernetes|openshift|sql och|it-projektledning|byggprojekt|elteknik|nätverksarkitektur|programmering|entreprenadjuridik)/i;
+  if(narrow.test(required)&&!broad.test(required))return false;
+  const domain=/statsvetenskap|samhällsvetenskap|politisk[ta]? (?:styrd|organisation|process|beslut|ledning)|offentlig (?:förvaltning|styrning|sektor)|kommunal förvaltning|regeringsuppdrag|remiss(?:var|er)|policy(?:arbete|analys|utveckling)|public affairs|intressepolitik|opinionsbildning|civilsamhäll|föreningsliv|ideell(?:a|t)? (?:organisation|sektor|verksamhet|engagemang)|demokrati|folkbildning|kulturpolitik|kulturförvaltning|kulturverksamhet|utbildningspolitik|skolväsendet|hållbarhetsstrateg|klimatpolitik|miljöpolitik|samhällsutveckling|verksamhetsstyrning|nämnd(?:arbete|ärend|administration)|kommunledning|ledningsstöd|beredning av ärenden/i;
+  const work=/utredningsarbete|utredningar|handlägga|beslutsunderlag|ta fram underlag|bereda ärenden|analysera|samordna|samverkan|verksamhetsutveckling|strategiskt|projektledning|påverkansarbete|kommunikationsarbete|kommunikationsstrategi|pressarbete|medierelationer|opinionsbildning|leda utveckling|ledarskap|personalansvar/i;
+  const strong=/public affairs|policy|intressepolit|opinions|politiskt sakkunnig|föreningssamordn|förbundssekreter|generalsekreter|kanslichef|chefssekreter|kommunikationsstrateg|pressansvar|presschef/i;
+  const body=text.slice(0,6000);
+  return work.test(body)&&(strong.test(title)||domain.test(body));
+}
+
 export async function scanJobTechSource(source, day, read, terms = searchTerms) {
   const linked = source.id === "offentliga-jobb";
   const endpoint = linked ? "https://links.api.jobtechdev.se/joblinks" :
@@ -579,7 +597,7 @@ export async function scanJobTechSource(source, day, read, terms = searchTerms) 
         throw new Error("JobTechs sökresultat kunde inte läsas fullständigt för " + term);
       for (const ad of response.hits) {
         const job = parseJobTechHit(ad, source, remote && !linked);
-        if (job && (!job.deadline || job.deadline >= day) && matchesWatchProfile(job))
+        if (job && (!job.deadline || job.deadline >= day) && matchesWatchProfile(job) && (linked || qualifiedWatchJob(job)))
           found.push(job);
       }
       if (offset + response.hits.length >= total) break;
