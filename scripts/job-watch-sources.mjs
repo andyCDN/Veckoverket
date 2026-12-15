@@ -1,5 +1,5 @@
 import { load } from "cheerio";
-import { JOB_WATCH_SOURCES } from "../src/lib/job-watch-config.ts";
+import { JOB_WATCH_SOURCES, isStockholmLocation } from "../src/lib/job-watch-config.ts";
 
 export { JOB_WATCH_SOURCES };
 const normalize = (value) => value.normalize("NFKC").toLocaleLowerCase("sv-SE");
@@ -7,8 +7,6 @@ const rolePattern =
   /analytiker|policy|utred|handlägg|sakkunn|strateg|projektled|projektchef|projektansvar|projektkoord|samordn|verksamhetsutveckl|organisationsutveckl|utvecklingsled|kommunikat|kommunikation|pressansvar|presschef|public affairs|opinions|påverkan|intressepolit|policy|politiskt|kansli(?:chef|samordn|handlägg|sekreter)|generalsekreter|förbundssekreter|förbundschef|verksamhetschef|enhetschef|avdelningschef|förvaltningschef|insaml|fundrais|chefssekreter/iu;
 const specialistPattern =
   /sjuksköter|undersköter|socialsekreter|socionom|biståndshandlägg|hemtjänst|vård|omsorgsboende|gruppbostad|servicehus|\blss\b|förskol|\brektor\b/iu;
-const locationPattern =
-  /stockholm|sundbyberg|solna|nacka|huddinge|haninge|tyresö|täby|danderyd|lidingö|sollentuna|järfälla|botkyrka|södertälje|salem|vaxholm|värmdö|vallentuna|upplands|sigtuna|nynäshamn|norrtälje|ekerö|österåker|bromma|farsta|kista|hägersten|älvsjö|skarpnäck|skärholmen|vällingby|hässelby|spånga|enskede|distans|remote|flexibelt|hela sverige|ej specificerad/iu;
 
 const adPaths = {
   "platsbanken": /^\/platsbanken\/annonser\/[1-9]\d{0,23}\/?$/u,
@@ -21,7 +19,7 @@ export function matchesWatchProfile(job) {
   return (
     rolePattern.test(job.role) &&
     !specialistPattern.test(job.role) &&
-    (job.sourceId === "stockholms-stad" || locationPattern.test(job.location))
+    isStockholmLocation(job.location)
   );
 }
 
@@ -557,8 +555,7 @@ export function qualifiedWatchJob(job) {
   const title = job.role || "", text = job.text || "", loc = (job.location || "").replace(/ · Möjlig distans \(sökfilter\)/u,"");
   const hard = /biomedicinsk|(?:it|teknisk|tekniska|bygg|installations|produktions|elektronik|embedded|elkraft|kalkyl|fastighet|anläggnings|gis|data|system|sase|zero trust|infrastruktur)[- ]*(?:projektled|projektchef|samordn|strateg|analytik|handlägg)|(?:projektled|projektchef|samordn|strateg|analytik|handlägg).{0,35}(?:inom it\b|bygg\b|mark och anläggning|fastighet|datacenter|geoteknik|elkraft|teknisk verifiering|tvärbanan|expressbuss|teknisk drift|reservdelslogistik)|underrättelse|vid must|terrorismsektion|toxikolog|miljöriskbedöm|regulatorisk handlägg|förvar|bistånd|insatser äldre|inköp|upphandling|aml|kyc|kvantitativ|redovisning|bygglov|geoteknik|transportavtal|sambandscentral|teknisk sakkunnig|sakkunnig inom el|laborator|smittskydd|zoonos|veterinär|suicidutred|elektromagnet|kärnavfallsfinansiering|facility management|reservdels|fastighets|försvarsindustrin|läkemedelsformulering|konstruktion|kalkylator|sälj|löne|rekryteringskonsult|butik|restaurant|restaurang|hemtjänst|tandvård|kundservice|habiliteringscenter|informationssäkerhet|tillämpad ai|statistiker|funktionsnedsättning vikariat/i;
   if(hard.test(title)) return false;
-  const local = /stockholm|sundbyberg|solna|nacka|huddinge|haninge|tyresö|täby|danderyd|lidingö|sollentuna|järfälla|botkyrka|södertälje|salem|vaxholm|värmdö|vallentuna|upplands|sigtuna|nynäshamn|norrtälje|ekerö|österåker|bromma|farsta|kista|hägersten|älvsjö|skarpnäck|skärholmen|vällingby|hässelby|spånga|enskede/i;
-  if(!local.test(loc)&&!/helt på distans|100\s*%\s*(?:på )?distans|var som helst i sverige|fully remote|placeringsort.{0,100}stockholm|tjänstgöringsställe.{0,100}stockholm/i.test(text))return false;
+  if (!isStockholmLocation(loc)) return false;
   const section = text.match(/(?:^|\n)\s*(?:kvalifikationer|din bakgrund|din profil|vem söker vi|vi söker dig som har|vi söker dig som|kravprofil|krav:)[\s\S]{0,3500}/i)?.[0]||"";
   const required = section.split(/(?:^|\n)\s*(?:det är meriterande|meriterande|följande är meriterande|vi ser gärna|vi ser det som meriterande|dina egenskaper|om arbetsplatsen)/i)[0];
   const broad = /statsvetenskap|samhällsvetenskap|kommunikationsvetenskap|samhällsinriktning|samhällsvetenskaplig|politisk[t]? styrd|offentlig förvaltning/i;
@@ -575,10 +572,7 @@ export async function scanJobTechSource(source, day, read, terms = searchTerms) 
   const linked = source.id === "offentliga-jobb";
   const endpoint = linked ? "https://links.api.jobtechdev.se/joblinks" :
     "https://jobsearch.api.jobtechdev.se/search";
-  const searches = terms.flatMap(term => [
-    { term, remote: false },
-    { term, remote: true },
-  ]);
+  const searches = terms.map(term => ({ term, remote: false }));
   const results = await mapLimit(searches, async ({term, remote}) => {
     const found = [];
     const params = new URLSearchParams({
@@ -803,7 +797,7 @@ export async function refreshWatchFeed(
       const old = previous.sources?.find((s) => s.id === source.id);
       try {
         const jobs = (await scan(source, day)).filter(
-          (job) => !job.deadline || job.deadline >= day,
+          (job) => isStockholmLocation(job.location) && (!job.deadline || job.deadline >= day),
         );
         return {
           jobs,
@@ -821,7 +815,7 @@ export async function refreshWatchFeed(
         );
         const jobs = previous.jobs.filter(
           (job) =>
-            job.sourceId === source.id &&
+            job.sourceId === source.id && isStockholmLocation(job.location) &&
             (!job.deadline || job.deadline >= day),
         );
         return {
@@ -844,7 +838,7 @@ export async function refreshWatchFeed(
       : previous.updatedAt,
     jobs: [
       ...previous.jobs.filter(
-        (job) => !JOB_WATCH_SOURCES.some((s) => s.id === job.sourceId),
+        (job) => isStockholmLocation(job.location) && !JOB_WATCH_SOURCES.some((s) => s.id === job.sourceId),
       ),
       ...results.flatMap((r) => r.jobs),
     ],
