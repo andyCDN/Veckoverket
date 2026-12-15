@@ -19,6 +19,7 @@ import {
 import { JOB_WATCH_SOURCES, type JobWatchFeed } from "../lib/job-watch-config";
 import {
   parseJobWatchFeed,
+  applicationLinkKey,
   uniqueWatchJobs,
   validWatchJob,
 } from "../lib/job-watch-feed";
@@ -436,4 +437,16 @@ it("läser Offentliga Jobbs datum, arbetsgivare och annonslänk från listans ra
   expect(detail.text).toContain(text);
   expect(validWatchJob(detail)).toBe(true);
   expect(()=>parseOffentligaAdvertisement('<main><h1>Annat jobb</h1><p>'+text+'</p></main>',listing.jobs[0])).toThrow("annonsrubrik");
+});
+
+
+it("slår ihop olika annons-ID:n för samma rekrytering, men behåller separata rekryterings-ID:n", () => {
+  const a = {...sourceJob, applicationUrl:"https://web103.reachmee.com/ext/I003/584/main?rmpage=job&rmjob=16822&utm_source=jobtip"};
+  const b = {...a, url:"https://ideellajobb.se/jobs/samma-rekrytering/", applicationUrl:"https://web103.reachmee.com/ext/I003/584/main?rmjob=16822&rmpage=job&utm_source=platsbanken"};
+  const different = {...b, applicationUrl:b.applicationUrl.replace("16822","16823")};
+  expect(applicationLinkKey(a.applicationUrl)).toBe(applicationLinkKey(b.applicationUrl));
+  expect(uniqueWatchJobs([a,b])).toMatchObject([{url:a.url,additionalUrls:[b.url]}]);
+  expect(uniqueWatchJobs([a,different])).toHaveLength(2);
+  expect(uniqueWatchJobs([a,{...different,sourceId:"platsbanken"}])).toHaveLength(2);
+  expect(applicationLinkKey("https://example.org/careers")).toBeUndefined();
 });
