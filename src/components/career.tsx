@@ -172,6 +172,7 @@ export function CareerView({
   const jobLane = navigation.lane;
   const setJobLane = (lane: JobLane) => updateNavigation({ lane });
   const [cvProfileOpen, setCvProfileOpen] = useState(false);
+  const [watchCount, setWatchCount] = useState<number>();
   const pickWeek = navigation.pickWeek ?? week;
   const [addJobOpen, setAddJobOpen] = useState(false);
   const [spontaneousOpen, setSpontaneousOpen] = useState(false);
@@ -867,6 +868,7 @@ export function CareerView({
       <JobNavigationBar
         tab={tab}
         watchView={navigation.watchView}
+        watchCount={watchCount}
         shortlistedCount={(data.jobSearch?.decisions ?? []).filter(d => d.kind === "shortlisted").length}
         activeCount={applications.filter(a => a.status === "draft").length}
         onWatchView={(watchView) => updateNavigation({tab: "watch", watchView})}
@@ -885,7 +887,7 @@ export function CareerView({
         back={
           detailedApplication
             ? {
-                label: backLabels[backTarget],
+                label: backTarget === "watch" && navigation.watchView === "shortlist" ? "Till mitt urval" : backLabels[backTarget],
                 onClick: () =>
                   backTarget === "week"
                     ? onWeek()
@@ -974,6 +976,7 @@ export function CareerView({
           jobSearch={data.jobSearch}
           applications={applications}
           dismissedUrls={data.dismissedJobUrls ?? []}
+          onCount={setWatchCount}
           onOrder={(urls) => onChange(reorderShortlist(data, urls), data)}
           onShortlist={(job) =>
             onChange(decideWatchJob(data, job, { kind: "shortlisted" }), data)
@@ -1055,7 +1058,6 @@ export function CareerView({
             workFilter={navigation.workFilter ?? "all"}
             onWorkFilter={(workFilter) => updateNavigation({ workFilter })}
             onWatch={() => updateNavigation({tab: "watch", watchView: "review"})}
-            onReport={() => setTab("report")}
             query={query}
             onQuery={setQuery}
             onAdd={() => {
