@@ -11,11 +11,14 @@ import { APPLICATION_STATUSES } from "@/lib/applications";
 import { addDays, planningBoundary } from "@/lib/date";
 import { weeklyJobIds } from "@/lib/job-search";
 import { JobWeeklyFocus } from "./job-weekly-focus";
+import type { JobWorkFilter } from "@/lib/use-job-navigation";
 
 export function JobList({
   data,
   lane,
   onLane,
+  workFilter,
+  onWorkFilter,
   onAdd,
   onWatch,
   onReport,
@@ -34,6 +37,8 @@ export function JobList({
   data: AppData;
   lane: JobLane;
   onLane: (lane: JobLane) => void;
+  workFilter: JobWorkFilter;
+  onWorkFilter: (filter: JobWorkFilter) => void;
   onAdd: () => void;
   onWatch: () => void;
   onReport: () => void;
@@ -55,7 +60,6 @@ export function JobList({
     return () => clearInterval(timer);
   }, []);
   const rows = jobWorkspace(data, boundary);
-  const [workFilter, setWorkFilter] = useState<"all" | "draft" | "followup" | "expired">("all");
   const expired = (row: JobRow) =>
     row.application.status === "draft" &&
     Boolean(row.application.deadline && row.application.deadline < boundary.date);
@@ -67,8 +71,8 @@ export function JobList({
   const urgent = todo.filter((row) =>
     !expired(row) && Boolean(row.date && row.date <= addDays(boundary.date, 3)),
   );
-  const chooseWork = (filter: typeof workFilter) => {
-    setWorkFilter(filter);
+  const chooseWork = (filter: JobWorkFilter) => {
+    onWorkFilter(filter);
     onQuery("");
     onLane("todo");
   };
@@ -131,7 +135,7 @@ export function JobList({
           <button type="button" className="button secondary" onClick={() => chooseWork("followup")}>
             3. Följ upp ({followups.length})
           </button>
-          <button type="button" className="button secondary" onClick={() => { setWorkFilter("all"); onQuery(""); onLane("waiting"); }}>
+          <button type="button" className="button secondary" onClick={() => { onWorkFilter("all"); onQuery(""); onLane("waiting"); }}>
             Bevaka svar ({waiting.length})
           </button>
           <button type="button" className="button secondary" onClick={onReport}>
@@ -201,7 +205,7 @@ export function JobList({
               key={key}
               className="button secondary"
               aria-pressed={lane === key}
-              onClick={() => { setWorkFilter("all"); onLane(key); }}
+              onClick={() => { onWorkFilter("all"); onLane(key); }}
             >
               {label}{" "}
               <span>({rows.filter((row) => row.lane === key).length})</span>
@@ -221,7 +225,7 @@ export function JobList({
           Typ av nästa steg
           <select value={workFilter} onChange={(event) => {
             const value = event.target.value;
-            if (value === "all" || value === "draft" || value === "followup" || value === "expired") setWorkFilter(value);
+            if (value === "all" || value === "draft" || value === "followup" || value === "expired") onWorkFilter(value);
           }}>
             <option value="all">Alla arbetsuppgifter ({todo.length})</option>
             <option value="draft">Förberedelser ({drafts.length})</option>
