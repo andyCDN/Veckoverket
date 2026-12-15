@@ -167,7 +167,7 @@ it("läser varje källa hela vägen till sista sidan innan relevanta annonser h�
   ).rejects.toThrow("Alla sidor");
 });
 
-it("väljer relevanta roller i Stockholm eller på distans och läser inte utgångna annonser", async () => {
+it("väljer relevanta roller i Stockholms län och läser inte utgångna annonser", async () => {
   for (const role of [
     "Projektledare",
     "Politiskt sakkunnig",
@@ -183,7 +183,7 @@ it("väljer relevanta roller i Stockholm eller på distans och läser inte utgå
     { ...sourceJob, location: "Göteborg" },
   ])
     expect(matchesWatchProfile(job)).toBe(false);
-  expect(matchesWatchProfile({ ...sourceJob, location: "Distans" })).toBe(true);
+  expect(matchesWatchProfile({ ...sourceJob, location: "Distans" })).toBe(false);
   const read = vi.fn(async () =>
     ideellaCard({ ...sourceJob, deadline: "2026-11-25" }),
   );
@@ -404,7 +404,7 @@ it("hämtar Platsbanken med fulltext och sista ansökningsdag och samlar dubblet
   expect(jobs).toHaveLength(1);
   expect(jobs[0]).toMatchObject({role:"Utredare", deadline:"2027-01-05", text:qualifiedText, sourceId:"platsbanken", url:"https://arbetsformedlingen.se/platsbanken/annonser/31781856", applicationUrl:"https://example.org/apply"});
   expect(validWatchJob(jobs[0])).toBe(true);
-  expect(read).toHaveBeenCalledTimes(2);
+  expect(read).toHaveBeenCalledTimes(1);
   expect(parseJobTechHit({...ad, removed:true}, source)).toBeNull();
 });
 
@@ -426,7 +426,7 @@ it("skiljer policy- och utredningsarbete från tekniska specialistroller", () =>
   expect(qualifiedWatchJob({...relevant, role:"Senior IT-projektledare"})).toBe(false);
   expect(qualifiedWatchJob({...relevant, role:"Biomedicinsk analytiker"})).toBe(false);
   expect(qualifiedWatchJob({...relevant, location:"Göteborg · Möjlig distans (sökfilter)"})).toBe(false);
-  expect(qualifiedWatchJob({...relevant, location:"Göteborg", text:relevant.text+" Arbetet sker helt på distans."})).toBe(true);
+  expect(qualifiedWatchJob({...relevant, location:"Göteborg", text:relevant.text+" Arbetet sker helt på distans."})).toBe(false);
 });
 it("läser Offentliga Jobbs datum, arbetsgivare och annonslänk från listans rader", () => {
   const listing = parseOffentligaListing('<table><tr><td>Kommunen</td><td><a href="/jobad/12345678-1234-1234-1234-123456789abc">Utredare</a><p>Om uppdraget</p></td><td></td><td>2026-12-15</td><td>2027-01-05</td></tr></table>');
@@ -449,4 +449,12 @@ it("slår ihop olika annons-ID:n för samma rekrytering, men behåller separata 
   expect(uniqueWatchJobs([a,different])).toHaveLength(2);
   expect(uniqueWatchJobs([a,{...different,sourceId:"platsbanken"}])).toHaveLength(2);
   expect(applicationLinkKey("https://example.org/careers")).toBeUndefined();
+});
+
+
+it("utesluter orter utanför Stockholms län även vid distansarbete", () => {
+  for (const location of ["Uppsala", "Kalmar · Möjlig distans (sökfilter)", "Göteborg", "Distans", "Hela Sverige", "Upplands län", ""])
+    expect(matchesWatchProfile({...sourceJob, location})).toBe(false);
+  for (const location of ["Stockholms län", "Stockholm eller Östersund", "Solna", "Upplands-Bro", "Upplands Väsby", "Norrtälje"])
+    expect(matchesWatchProfile({...sourceJob, location})).toBe(true);
 });
