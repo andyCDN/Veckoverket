@@ -58,12 +58,12 @@ async function openWatch(page: Page) {
   await page.goto("./");
   await login(page);
   await navigateTo(page, "Jobb");
-  await page.getByRole("button", { name: "Jobbspaning", exact: true }).click();
+  await page.getByRole("button", { name: /^Sålla(?: \(|$)/ }).click();
   const watch = page.getByRole("region", { name: "Jobbspaning", exact: true });
   await expect(
     watch.getByText("Hämtar jobb…", { exact: true }),
   ).not.toBeVisible();
-  await watch.getByRole("button", { name: /^Att granska/ }).click();
+  await page.getByRole("navigation", { name: "Navigering i jobbvyn", exact: true }).getByRole("button", { name: /^Sålla(?: \(|$)/ }).click();
   return watch;
 }
 
@@ -106,20 +106,21 @@ for (const [width, selectedJob] of [
     await expect(watch).toContainText(
       "Källorna kontrolleras automatiskt varje dag",
     );
+    const selectedName = `${selectedJob.role} · ${selectedJob.organization}`;
+    for (let i = 0; i < 20; i++) {
+      const current = watch.getByRole("article").first();
+      await expect(current).toBeVisible();
+      const name = await current.getAttribute("aria-label");
+      await current.getByRole("button", {name: "Intressant", exact: true}).click();
+      if (name === selectedName) break;
+    }
+    await page.getByRole("navigation", { name: "Navigering i jobbvyn", exact: true }).getByRole("button", { name: /^Välj \(/ }).click();
     await watch
       .getByRole("article", {
         name: `${selectedJob.role} · ${selectedJob.organization}`,
         exact: true,
       })
-      .getByRole("button", { name: "Intressant", exact: true })
-      .click();
-    await page.getByRole("region", { name: "Jobbspaning", exact: true }).getByRole("button", { name: /^Mitt urval/ }).click();
-    await watch
-      .getByRole("article", {
-        name: `${selectedJob.role} · ${selectedJob.organization}`,
-        exact: true,
-      })
-      .getByRole("button", { name: "Ta vidare", exact: true })
+      .getByRole("button", { name: "Påbörja ansökan", exact: true })
       .click();
     const detail = page.getByRole("region", {
       name: "Ansökans detaljer",
