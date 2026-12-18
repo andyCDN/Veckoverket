@@ -20,6 +20,7 @@ export function JobNavigationBar({
   onMessage,
   onDeadlines,
   onWeek,
+  onPass,
 }: {
   tab: string;
   watchView?: JobWatchView;
@@ -35,6 +36,7 @@ export function JobNavigationBar({
   onMessage: () => void;
   onDeadlines: () => void;
   onWeek: () => void;
+  onPass: () => void;
 }) {
   const { id } = useCvProject();
   const tools = useRef<HTMLDetailsElement>(null);
@@ -56,7 +58,7 @@ export function JobNavigationBar({
           Sparade ({shortlistedCount})
         </button>
         <button type="button" className="button secondary" aria-pressed={tab === "applications" || tab === "deadlines"} onClick={() => run(() => onSelect("applications"))}>
-          Mina jobb<span className="sr-only">, {activeCount} utkast</span>
+          Mina jobb<span className="sr-only">, {activeCount} pågående</span>
         </button>
       </div>
       <div className={styles.context}>
@@ -73,6 +75,7 @@ export function JobNavigationBar({
             </button>
           )}
           {!back && <JobAgent id={id} />}
+          {["watch", "applications"].includes(tab) && <button className="button primary" onClick={() => run(onPass)}>Jobbsökarpass</button>}
 
           <span aria-current="location" hidden className={styles.contextLabel}>
             {context}

@@ -27,6 +27,7 @@ export function JobAgent({ id, source = "", label = "Ansökningsagenten", primar
     }}>{label}</button>
     {open && <Modal title="Ansökningsagenten" description="CV, urvalsfrågor och vid behov personligt brev" onClose={() => setOpen(false)}>
       <div className="stack">
+        {onStart && <button type="button" className="text-button" onClick={() => { setOpen(false); onStart(); }}>Starta utan agenten</button>}
         {home ? <>
           <label>Offentlig annonslänk
             <input type="url" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://" />

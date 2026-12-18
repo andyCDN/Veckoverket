@@ -9,7 +9,7 @@ import {
   type JobLane,
   type JobRow,
 } from "@/lib/job-workspace";
-import { APPLICATION_STATUSES } from "@/lib/applications";
+import { jobStatus } from "@/lib/job-pass";
 import { addDays, planningBoundary, weekNumber } from "@/lib/date";
 import { weeklyJobIds } from "@/lib/job-search";
 import type { JobWorkFilter } from "@/lib/use-job-navigation";
@@ -265,7 +265,7 @@ export function JobList({
             </div>
             <span className="job-status">
               <span className="sr-only">Status: </span>
-              {APPLICATION_STATUSES[row.application.status]}
+              {jobStatus(row.application)}
             </span>
             <p className="job-row-next">
               <span className="job-field-label">Nästa steg</span>

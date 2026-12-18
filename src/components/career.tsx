@@ -1,4 +1,5 @@
 "use client";
+import { jobStatus, finishBy, nextDraft, registerSent, undoSent, type SentChange } from "@/lib/job-pass";
 import { JobCardSummary } from "./job-card-summary";
 import { applicationDeadlineActive } from "@/lib/application-deadlines";
 import { orderedCategories, categoryLabel } from "@/lib/presentation";
@@ -349,6 +350,68 @@ export function CareerView({
       ? applications.find((a) => a.id === detailId)
       : undefined;
   const sentApplication = applications.find((a) => a.id === sentId);
+  const [focus, setFocus] = useState(false);
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const [receipt, setReceipt] = useState<SentChange | null>(null);
+  const lastSent = receipt && applications.find(a => a.id === receipt.id && a.status === "sent");
+  const advance = (state: AppData, skip: string[]) => {
+    const next = nextDraft(state, skip, today());
+    setFocusActionId(undefined);
+    if (next) {
+      updateNavigation({ detailId: next.id, lane: "todo", query: "", workFilter: "all" });
+    } else {
+      const saved = state.jobSearch?.decisions?.some(item =>
+        item.kind === "shortlisted" && (!item.deadline || item.deadline >= today()));
+      updateNavigation({ tab: "watch", watchView: saved ? "shortlist" : "review", detailId: null });
+    }
+  };
+  const beginPass = () => {
+    setFocus(true);
+    setSkipped([]);
+    setMessage("");
+    if (detailedApplication && !isClosedApplication(detailedApplication)) return;
+    if (tab !== "watch" || navigation.watchView === "excluded") advance(data, []);
+  };
+  const confirmSent = (a: JobApplication) => {
+    try {
+      const after = registerSent(data, a.id);
+      onChange(after, data);
+      setReceipt({ id: a.id, before: data, after });
+      setMessage("");
+      advance(after, focus ? skipped : []);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Kunde inte spara ansökan.");
+    }
+  };
+  useLayoutEffect(() => {
+    if (!focus) return;
+    const root = document.getElementById("job-focus");
+    if (!root) return;
+    const previous = document.body.style.overflow;
+    const hidden: HTMLElement[] = [];
+    for (let node: HTMLElement | null = root; node && node !== document.body; node = node.parentElement) {
+      for (const other of Array.from(node.parentElement?.children ?? [])) {
+        if (other !== node && other instanceof HTMLElement && !other.inert && !other.matches("script,style,dialog,[role=alert]")) {
+          other.inert = true;
+          hidden.push(other);
+        }
+      }
+    }
+    const exit = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) setFocus(false);
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", exit);
+    root.focus();
+    return () => {
+      window.removeEventListener("keydown", exit);
+      document.body.style.overflow = previous;
+      hidden.forEach(node => { node.inert = false; });
+    };
+  }, [focus]);
+  useLayoutEffect(() => {
+    if (focus) document.getElementById("job-focus")?.scrollTo(0, 0);
+  }, [focus, detailId, tab]);
   const openJob = (a: JobApplication) => {
     setDetailId(a.id);
   };
@@ -408,18 +471,20 @@ export function CareerView({
           </p>
         )}
         <div className="application-status">
-          <span>{statuses[a.status]}</span>
+          <span>{jobStatus(a)}</span>
+          {["interview","offer","rejected"].includes(a.status) && <span>Senaste händelse · {statuses[a.status]}</span>}
+          {a.status === "draft" && finishBy(a.deadline, today()) && <span>Förslag · klar {finishBy(a.deadline, today())}</span>}
           {a.status === "draft" && a.deadline && <span>Sök senast {a.deadline}</span>}
           {!step && a.status !== "sent" && a.status !== "draft" && <span>{applicationAttention(a)}</span>}
         </div>
-        {initialRecord?.kind === "application" && initialRecord.id === a.id && (
+        {!focus && initialRecord?.kind === "application" && initialRecord.id === a.id && (
           <p className="check-in-plan">
             <strong>Första lilla steget</strong>
             <br />
             {initialRecord.instruction}
           </p>
         )}
-        {sessionActivity && sessionJobs.some((job) => job.id === a.id) && (
+        {!focus && sessionActivity && sessionJobs.some((job) => job.id === a.id) && (
           <section
             className="job-session-context"
             aria-label="Pågående jobbsökarpass"
@@ -456,7 +521,7 @@ export function CareerView({
           <ApplicationWork
             application={a}
             nextStep={step}
-            onSent={() => setSentId(a.id)}
+            onSent={() => confirmSent(a)}
             onMaterials={() => setMaterialsId(a.id)}
             onFollowUp={() => setSentId(a.id)}
             onNextStep={() => {
@@ -572,6 +637,7 @@ export function CareerView({
           </details>
         )}
         <section
+          hidden={focus && !focusActionId && a.status === "draft"}
           className="application-details"
           aria-label="Dokument, intervjuer och historik"
         >
@@ -867,8 +933,9 @@ export function CareerView({
     week: "Till veckans arbete",
   };
   const jobNavigation =
-    section === "jobs" ? (
+    section === "jobs" && !focus ? (
       <JobNavigationBar
+        onPass={beginPass}
         tab={tab}
         watchView={navigation.watchView}
         watchCount={watchCount}
@@ -916,10 +983,41 @@ export function CareerView({
   return (
     <section
       className="career-view stack"
+      id={focus ? "job-focus" : undefined}
+      tabIndex={focus ? -1 : undefined}
+      style={focus ? {position:"fixed",inset:0,zIndex:9990,overflowY:"auto",background:"Canvas",color:"CanvasText",padding:"0 max(1rem, (100vw - 46rem) / 2) 3rem",maxWidth:"none",margin:0,display:"block",isolation:"isolate"} : undefined}
       aria-label={
         section === "network" ? "Nätverk och kontakter" : "Jobbsökande"
       }
     >
+      {focus && (
+        <div className="career-actions" style={{position:"sticky",top:0,zIndex:5,background:"inherit",padding:".7rem 0",justifyContent:"space-between"}}>
+          <strong>Jobbsökarpass</strong>
+          {detailedApplication && <button className="text-button" onClick={() => {
+            const skip = [...skipped, detailedApplication.id];
+            setSkipped(skip);
+            setMessage("");
+            advance(data, skip);
+          }}>Hoppa över</button>}
+          <button type="button" className="button secondary" onClick={() => setFocus(false)}>Avsluta pass</button>
+        </div>
+      )}
+      {lastSent && receipt && <div className="career-actions" role="status">
+        <span>{lastSent.role} · Skickad {lastSent.appliedOn}{lastSent.followUpDate ? " · Följ upp " + lastSent.followUpDate : ""}</span>
+        <button className="text-button" onClick={() => setSentId(lastSent.id)}>Ändra uppföljning</button>
+        <button className="text-button" onClick={() => {
+          const restored = undoSent(data, receipt);
+          if (!restored) {
+            setMessage("Jobbet har ändrats sedan markeringen. Öppna det för att ändra status.");
+          } else {
+            onChange(restored, data);
+            setDetailId(receipt.id);
+            setMessage("Markeringen är ångrad.");
+          }
+          setReceipt(null);
+        }}>Ångra</button>
+        <button className="text-button" aria-label="Stäng bekräftelse" onClick={() => setReceipt(null)}>×</button>
+      </div>}
       {section === "jobs" && !detailedApplication && jobNavigation}
       {section === "network" && (
         <p>
@@ -969,6 +1067,7 @@ export function CareerView({
       )}
       {section === "jobs" && tab === "watch" && (
         <JobWatch
+          focus={focus}
           view={
             navigation.watchView ??
             (navigation.watchAll ? "review" : "priority")
@@ -995,6 +1094,7 @@ export function CareerView({
           onCheck={checkRequirement}
           onRestore={(url) => onChange(restoreDismissedJobs(data, url), data)}
           onSave={(a) => {
+            setMessage("");
             if (
               a.advertisement?.url && a.role.trim() && a.organization.trim() &&
               !jobMatches(a, applications).length
@@ -1012,9 +1112,7 @@ export function CareerView({
               onChange(next, data);
               setDetailId(a.id);
               setJobLane("todo");
-              setMessage(
-                "Utkast sparat.",
-              );
+
               return;
             }
             setCaptureSeed(a);
@@ -1391,6 +1489,11 @@ export function CareerView({
                   : markApplicationSent(data, sentApplication.id, date);
               onChange(next, data);
               setSentId(null);
+              if (receipt?.id === sentApplication.id) {
+                setReceipt(null);
+                setMessage("Uppföljningen är sparad.");
+                return undefined;
+              }
               setJobLane(
                 jobWorkspace(next).find(
                   (row) => row.application.id === sentApplication.id,

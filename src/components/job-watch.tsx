@@ -36,6 +36,7 @@ const key = (url: string) => jobUrlKey(url) ?? "";
 const localTime = (value: string) =>
   new Date(value).toLocaleString("sv-SE", { timeZone: "Europe/Stockholm" });
 export function JobWatch({
+  focus = false,
   applications,
   dismissedUrls,
   onSave,
@@ -52,6 +53,7 @@ export function JobWatch({
   view,
   onView,
 }: {
+  focus?: boolean;
   applications: JobApplication[];
   dismissedUrls: string[];
   onSave: (job: JobApplication) => void;
@@ -196,6 +198,7 @@ export function JobWatch({
     const other = index + offset;
     if (other < 0 || other >= urls.length) return;
     [urls[index], urls[other]] = [urls[other], urls[index]];
+    setPosition(other);
     onOrder(urls);
   };
   const visible = candidates.filter((job) => {
@@ -224,7 +227,13 @@ export function JobWatch({
   const toReview = reviewed.filter((row) => !excluded.includes(row));
   useEffect(() => { if (!loading && feed) onCount(toReview.length); }, [loading, feed, toReview.length, onCount]);
   const queue = showExcluded ? excluded : [...returning, ...toReview.filter(row => !returning.includes(row))];
-  const showing = showShortlist ? shortlist : queue.slice(0, 1);
+  const [position, setPosition] = useState(0);
+  const selectedIndex = Math.min(position, Math.max(0, shortlist.length - 1));
+  const showing = showShortlist ? shortlist.slice(selectedIndex, selectedIndex + 1) : queue.slice(0, 1);
+  const shownUrl = showing[0]?.job.url;
+  useEffect(() => {
+    if (focus) document.getElementById("job-focus")?.scrollTo(0, 0);
+  }, [focus, shownUrl]);
   const current = queue[0]?.job;
   const decide = (job: JobWatchJob, interested: boolean) => {
     if (interested) {
@@ -245,7 +254,7 @@ export function JobWatch({
     if (showShortlist || loading || !current) return;
     const keyboard = (event: KeyboardEvent) => {
       const target = event.target;
-      if (document.querySelector("[role=dialog]") || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+      if (document.querySelector("dialog[open], [role=dialog]") || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
         (target instanceof HTMLElement && (target.closest("input, textarea, select, button, a, summary, [contenteditable=true], [role=dialog]") || target.isContentEditable))) return;
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
         event.preventDefault();
@@ -257,6 +266,7 @@ export function JobWatch({
   });
   return (
     <section className="job-workspace stack" aria-label="Jobbspaning">
+      {!focus && <>
       <div className="job-toolbar">
         <div>
           <h2>{showShortlist ? "Sparade jobb" : showExcluded ? "Bortsorterade jobb" : "Nya jobb"}</h2>
@@ -288,6 +298,7 @@ export function JobWatch({
           En annonskälla kunde inte uppdateras. Se Källor och sökurval.
         </p>
       )}
+      </>}
       {loading && <p role="status">Hämtar jobb…</p>}
       {error && <p role="alert">{error}</p>}
       {decisionMessage && <p role="status">{decisionMessage}</p>}
@@ -329,6 +340,7 @@ export function JobWatch({
         </div>
       )}
       {lastSelected && <div role="status"><button className="text-button" onClick={() => { onClearDecision(lastSelected); setLastSelected(null); setScreened(n => Math.max(0, n - 1)); setDecisionMessage("Valet är ångrat."); }}>Ångra senaste urval</button></div>}
+      {!focus && <>
       {deferred.length > 0 && (
         <details className="career-card job-deferred">
           <summary>Tidigare uppskjutna annonser som saknas ({deferred.length})</summary>
@@ -386,33 +398,39 @@ export function JobWatch({
           </ul>
         </details>
       )}
+      </>}
       {!loading && (
         <div className="job-review-overview stack">
+        {!focus && <>
           <div className="career-actions" role="group" aria-label="Visa jobbträffar">
             {showExcluded && <button className="text-button" onClick={() => onView("review")}>Till nya jobb</button>}
             {!showShortlist && excluded.length > 0 && <button className="text-button" aria-pressed={showExcluded} onClick={() => onView("excluded")}>Bortsorterade ({excluded.length})</button>}
           </div>
+        </>}
           {!showShortlist && (
             <>
+          {!focus && <>
               <p role="status"><strong>{queue.length} kvar att bedöma</strong> · {screened} bedömda i detta pass · {shortlist.length} sparade</p>
               {screened + queue.length > 0 && <progress aria-label="Sållningsframsteg" value={screened} max={screened + queue.length} style={{width: "100%"}} />}
+          </>}
 
-              {!queue.length && <div className="career-card stack"><h3>Inga fler jobb i kön</h3><button className="button primary" onClick={() => onView("shortlist")}>Gå till sparade jobb</button></div>}
+              {!queue.length && <div className="career-card stack"><h3>Inga fler jobb i kön</h3>{shortlist.length > 0 && <button className="button primary" onClick={() => onView("shortlist")}>Gå till sparade jobb</button>}</div>}
             </>
           )}
-          {showShortlist && !shortlist.length && <p>Du har inga sparade jobb. Välj Spara under Nya jobb.</p>}
+        {showShortlist && !shortlist.length && <p>Inga fler sparade jobb.</p>}
+        {showShortlist && !shortlist.length && <button className="button secondary" onClick={() => onView("review")}>Visa nya jobb</button>}
         </div>
       )}
-      {showing.map(({ job: j, review }, index) => (
+      {showing.map(({ job: j, review }) => (
         <article
           key={j.url}
           className="career-card stack"
           aria-label={`${j.role} · ${j.organization}`}
         >
-          <h3>{showShortlist ? (index + 1) + ". " : ""}{j.role}</h3>
-          {showShortlist && <details><summary>Ändra ordning</summary><div className="career-actions">
-            <button type="button" className="text-button" disabled={index === 0} onClick={() => move(index, -1)} aria-label={"Flytta upp " + j.role}>↑ Flytta upp</button>
-            <button type="button" className="text-button" disabled={index === shortlist.length - 1} onClick={() => move(index, 1)} aria-label={"Flytta ned " + j.role}>↓ Flytta ned</button>
+          <h3>{showShortlist ? "Sparad · " : ""}{j.role}</h3>
+          {showShortlist && !focus && <details><summary>Ändra ordning</summary><div className="career-actions">
+            <button type="button" className="text-button" disabled={selectedIndex === 0} onClick={() => move(selectedIndex, -1)} aria-label={"Flytta upp " + j.role}>↑ Flytta upp</button>
+            <button type="button" className="text-button" disabled={selectedIndex === shortlist.length - 1} onClick={() => move(selectedIndex, 1)} aria-label={"Flytta ned " + j.role}>↓ Flytta ned</button>
           </div></details>}
           {showShortlist && !candidates.includes(j) && <p className="help">Annonsen finns inte i senaste hämtningen. Kontrollera originallänken innan du går vidare.</p>}
           {showShortlist && j.deadline && j.deadline < currentDate && <p className="help">Sista ansökningsdag har passerat.</p>}
@@ -507,45 +525,31 @@ export function JobWatch({
               )}
             </details>
           )}
-          </details>
           <div className="career-actions">
-            <a
-              className="button secondary"
-              href={j.url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Öppna annons
-            </a>
-            {(!j.deadline || j.deadline >= currentDate) && (
-              <JobAgent id={id} source={j.url} primary={showShortlist} label="Skriv med agenten" onStart={() => startJob(j)} />
-            )}
-            {showShortlist ? (
-            <button
-              className="button secondary"
-              disabled={!!j.deadline && j.deadline < currentDate}
-              onClick={() =>
-                startJob(j)
-              }
-            >
-              Fortsätt manuellt
-            </button>
-            ) : (
-              <button className="button primary" onClick={() => decide(j, true)}>Spara →</button>
-            )}
+            {(!j.deadline || j.deadline >= currentDate) && <button className="text-button" onClick={() => startJob(j)}>Fortsätt manuellt</button>}
             {showShortlist && <button className="text-button" onClick={() => {
               onClearDecision(j.url);
               setDecisionMessage(j.role + " har tagits bort från urvalet.");
             }}>Till nya jobb</button>}
-            <button
-              className="text-button"
-              onClick={() => decide(j, false)}
-            >
-              ← Välj bort
-            </button>
+
           </div>
+          </details>
+          <div className="career-actions">
+            <button type="button" className="text-button" onClick={() => decide(j, false)}>← Välj bort</button>
+            {!showShortlist && <button type="button" className="button secondary" onClick={() => decide(j, true)}>Spara →</button>}
+            {(!j.deadline || j.deadline >= currentDate) && (
+              <JobAgent id={id} source={j.url} primary label="Sök nu" onStart={() => startJob(j)} />
+            )}
+            <a className="text-button" href={j.url} target="_blank" rel="noopener noreferrer">Läs annonsen ↗</a>
+          </div>
+          {showShortlist && shortlist.length > 1 && <div className="career-actions">
+            <button className="text-button" onClick={() => setPosition((selectedIndex + shortlist.length - 1) % shortlist.length)}>← Föregående</button>
+            <span>{selectedIndex + 1} av {shortlist.length}</span>
+            <button className="text-button" onClick={() => setPosition((selectedIndex + 1) % shortlist.length)}>Nästa →</button>
+          </div>}
         </article>
       ))}
+      {!focus && <>
       {!!feed?.sources?.length && (
         <details className="career-card">
           <summary>Källor och sökurval</summary>
@@ -588,6 +592,8 @@ export function JobWatch({
           Visa bortvalda jobb igen ({hidden.size})
         </button>
       )}
+      </>}
     </section>
   );
 }
+
