@@ -1,4 +1,5 @@
 "use client";
+import { useCvProject } from "./use-cv-project";
 import { useEffect, useRef, useState } from "react";
 import type { JobApplication } from "@/lib/types";
 import { applicationStage } from "@/lib/application-flow";
@@ -72,6 +73,7 @@ export function ApplicationWork({
     setMessage("");
     setError("");
   }, [stage]);
+  const { home, direct } = useCvProject(application.advertisement?.url);
   const prompt = cvAgentPrompt(
     application,
     application.advertisement?.text ?? "",
@@ -166,22 +168,23 @@ export function ApplicationWork({
             <button className="button primary" onClick={onMaterials}>
               Komplettera annonsen
             </button>
+            {direct && <a className="button secondary" href={direct} target="_blank" rel="noopener noreferrer">Öppna ansökningsagenten med annonslänk ↗</a>}
           </>
         ) : stage === "cv" ? (
           <>
             <p>
-              Underlaget kopieras när du öppnar ChatGPT. Klistra in det för att
-              starta ansökningsagenten: CV, eventuellt brev och urvalsfrågor.
-              Återvänd hit när du har godkänt handlingarna.
+              {direct
+                ? "Öppna CV-projektet med annonslänken förifylld. Granska uppdraget och tryck på Skicka i ChatGPT."
+                : "Underlaget kopieras när du öppnar ChatGPT. Klistra in det där för att börja."}
             </p>
             <a
               className="button primary"
-              href={CV_AGENT_URL}
+              href={direct || home || CV_AGENT_URL}
               target="_blank"
               rel="noopener noreferrer"
               onClick={(event) => {
                 external.current = event.currentTarget;
-                void copy();
+                if (!direct) void copy();
               }}
             >
               Öppna ansökningsagenten ↗
@@ -261,10 +264,10 @@ export function ApplicationWork({
             )}
             <a
               className="text-button"
-              href={CV_AGENT_URL}
+              href={direct || home || CV_AGENT_URL}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => void copy()}
+              onClick={() => { if (!direct) void copy(); }}
             >
               Öppna ansökningsagenten igen ↗
             </a>
@@ -282,6 +285,7 @@ export function ApplicationWork({
         <button className="text-button" onClick={onMaterials}>
           Dokumentunderlag
         </button>
+        {home && <a className="text-button" href="./cv-koppling.html" target="_blank" rel="noopener noreferrer">Hantera CV-koppling</a>}
         {stage !== "send" && stage !== "waiting" && (
           <button className="text-button" onClick={onSent}>
             Markera skickad

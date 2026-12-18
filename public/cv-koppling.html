@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>CV-projekt · Veckoverket</title>
+<style>body{background:#faf9f4;color:#17233a;font:17px/1.5 system-ui;margin:12vh auto;padding:24px;max-width:31rem}h1{line-height:1.1}button,a{display:inline-block;padding:12px 16px;border:0;background:#243d9b;color:white;border-radius:6px;font:inherit;cursor:pointer;text-decoration:none}button[hidden]{display:none}a{background:transparent;color:#243d9b;text-decoration:underline}</style>
+<main><strong>Veckoverket</strong><h1>Koppla ditt CV-projekt</h1>
+<p id="info" role="status">Öppna din personliga aktiveringslänk för att koppla projektet.</p>
+<button hidden id="action"></button> <a href="./">Till Veckoverket</a></main>
+<script>
+const key="veckoverket.cv-project.v1", id=location.hash.slice(1);
+history.replaceState(null,"",location.pathname);
+const info=document.getElementById("info"), action=document.getElementById("action");
+function failure(){info.textContent="Webbläsaren tillåter inte lokal lagring. Öppna länken i din vanliga webbläsare.";action.hidden=true}
+try {
+ const valid=/^[a-f0-9]{32}$/.test(id), old=localStorage.getItem(key);
+ const add=valid && id!==old;
+ if(add||old){
+   info.textContent=add?"Spara projektvalet i den här webbläsaren på en personlig enhet. När du öppnar en ansökan får ChatGPT annonslänken och ett kort uppdrag. Du granskar och skickar själv.":"CV-projektet är kopplat i den här webbläsaren.";
+   action.hidden=false;
+   action.textContent=add?"Aktivera direktöverföring":"Ta bort koppling";
+   action.onclick=()=>{try{
+     if(add) localStorage.setItem(key,id); else localStorage.removeItem(key);
+     action.hidden=true;
+     info.textContent=add?"Klart! Öppna ett jobb i Veckoverket och välj Öppna ansökningsagenten.":"Kopplingen är borttagen från den här webbläsaren.";
+   }catch{failure()}};
+ }
+}catch{failure()}
+</script></html>

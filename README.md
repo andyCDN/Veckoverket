@@ -212,4 +212,6 @@ Platsbanken hämtas via Arbetsförmedlingens JobSearch-API. Sökningen använder
 
 ### Ansökningsagent i ChatGPT
 
-I ansökans CV-steg kopierar **Öppna ansökningsagenten** ett uppdrag till urklipp och öppnar ChatGPT. Klistra in uppdraget för att använda `$ansokningsagent` (måste finnas tillgänglig på ditt konto). Uppdraget innehåller tjänst, arbetsgivare och annonsunderlag, inte privata anteckningar. CV och vid behov personligt brev samt urvalsfrågor förbereds i ChatGPT, och godkända Canva-länkar sparas manuellt under Dokumentunderlag. Inga ansökningar skickas automatiskt.
+Aktivera projektvalet en gång per personlig webbläsare via den privata aktiveringslänken. Projekt-ID läses från adressfragmentet, tas bort ur adressfältet och sparas efter bekräftelse i lokal lagring för webbplatsens ursprung. Det ingår inte i arbetsytans synk eller export. Använd inte på delad dator. Kopplingen kan tas bort via Hantera CV-koppling.
+
+Öppna ansökningsagenten förbereder ett uppdrag i projektet med annonslänken. Kontrollera att det är en offentlig annons. Bara vissa numeriska jobbparametrar behålls. Uppdraget och länken kan synas i webbläsarhistoriken. Kontrollera uppdraget innan du skickar det i ChatGPT. Vid saknad koppling eller olämplig länk används urklipp. Om annonsen inte går att läsa eller om du har redigerat den lokalt, använd Visa CV-underlag. Godkända Canva-länkar läggs till manuellt under Dokumentunderlag.

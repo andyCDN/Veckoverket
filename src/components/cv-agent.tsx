@@ -1,4 +1,5 @@
 "use client";
+import { useCvProject } from "./use-cv-project";
 import { useEffect, useRef, useState } from "react";
 import type { JobApplication } from "@/lib/types";
 import { CV_AGENT_URL, cvAgentPrompt } from "@/lib/cv-agent";
@@ -18,6 +19,7 @@ export function CvAgent({
   const [loading, setLoading] = useState(false);
   const request = useRef<AbortController | null>(null);
   const source = jobAdvertisementUrl(application.advertisement?.url ?? "");
+  const { home, direct } = useCvProject(application.advertisement?.url);
   const prompt = cvAgentPrompt(application, text);
   useEffect(() => () => request.current?.abort(), []);
   const copy = async () => {
@@ -40,7 +42,7 @@ export function CvAgent({
     >
       <div className="stack">
         <p>
-          Granska annonsen, öppna sedan ChatGPT och klistra in underlaget.
+          {direct ? "Direktöverföringen använder annonslänken. För egna textändringar, kopiera underlaget manuellt." : "Granska annonsen, öppna sedan ChatGPT och klistra in underlaget."}
           Ansökningsagenten anpassar CV, eventuellt brev och urvalsfrågor.
         </p>
         <p className="help">
@@ -61,7 +63,7 @@ export function CvAgent({
             }}
           />
         </label>
-        {!text.trim() && (
+        {!text.trim() && !direct && (
           <p>
             Annonsen saknar sparad text. Klistra in den här
             {source ? " eller läs den från annonslänken" : ""} innan du
@@ -116,6 +118,7 @@ export function CvAgent({
             {loading ? "Läser annonsen…" : "Läs annons från länken"}
           </button>
         )}
+        {!prompt && direct && <a className="button primary" href={direct} target="_blank" rel="noopener noreferrer">Öppna med annonslänken ↗</a>}
         {prompt && (
           <>
             <label>
@@ -137,12 +140,12 @@ export function CvAgent({
               </button>
               <a
                 className="button primary"
-                href={CV_AGENT_URL}
+                href={direct || home || CV_AGENT_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => void copy()}
+                onClick={() => { if (!direct) void copy(); }}
               >
-                Kopiera och öppna ansökningsagenten ↗
+                {direct ? "Öppna ansökningsagenten ↗" : "Kopiera och öppna ansökningsagenten ↗"}
               </a>
             </div>
             <p className="help">
