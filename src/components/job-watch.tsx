@@ -1,4 +1,6 @@
 "use client";
+import { JobAgent } from "./job-agent";
+import { useCvProject } from "./use-cv-project";
 import { useEffect, useState } from "react";
 import { today, uid } from "@/lib/date";
 import type {
@@ -134,6 +136,7 @@ export function JobWatch({
       });
     return () => controller.abort();
   }, [reload]);
+  const { id } = useCvProject();
   const seen = new Set(
     applications.flatMap(applicationAdvertisementUrls).map(key),
   );
@@ -164,6 +167,29 @@ export function JobWatch({
   };
   const shortlist = orderedJobReviews(shortlistedJobs, applications, jobSearch)
     .sort((a, b) => rank(a.job) - rank(b.job));
+  const startJob = (j: JobWatchJob) => onSave({
+                  id: uid(),
+                  role: j.role,
+                  organization: j.organization,
+                  location: j.location.slice(0, 200),
+                  status: "draft",
+                  deadline: j.deadline,
+                  nextAction: "Förbered ansökan",
+                  nextActionKind: "task",
+                  nextActionOwner: "Jag",
+                  followUpDate: "",
+                  notes: j.summary.slice(0, 4000),
+                  advertisement: {
+                    url: j.url,
+                    text: j.text ?? "",
+                    ...(j.additionalUrls?.length
+                      ? { additionalUrls: j.additionalUrls }
+                      : {}),
+                    ...(j.applicationUrl
+                      ? { applicationUrl: j.applicationUrl }
+                      : {}),
+                  },
+                });
   const move = (index: number, offset: number) => {
     const urls = shortlist.map(({ job }) => decisionKey(job));
     const other = index + offset;
@@ -204,7 +230,7 @@ export function JobWatch({
       onShortlist(job);
       setLastSelected(job.url);
       setLastDismissed(null);
-      setDecisionMessage(job.role + " har lagts i Mitt urval.");
+      setDecisionMessage(job.role + " har lagts i Sparade jobb.");
     } else {
       onDismiss(job);
       setLastSelected(null);
@@ -232,7 +258,7 @@ export function JobWatch({
     <section className="job-workspace stack" aria-label="Jobbspaning">
       <div className="job-toolbar">
         <div>
-          <h2>{showShortlist ? "Mitt urval" : showExcluded ? "Bortsorterade jobb" : "Sålla nya jobb"}</h2>
+          <h2>{showShortlist ? "Sparade jobb" : showExcluded ? "Bortsorterade jobb" : "Nya jobb"}</h2>
           <p>
             {feed?.updatedAt
               ? "Senast uppdaterad: " + localTime(feed.updatedAt)
@@ -255,33 +281,7 @@ export function JobWatch({
           </button>
         </div>
       </div>
-      {!!feed?.sources?.length && (
-        <details className="career-card">
-          <summary>Källor och sökurval</summary>
-          <p>{JOB_WATCH_PROFILE}</p>
-          <p>
-            Källorna kontrolleras automatiskt varje dag. Uppdatera hämtar
-            senaste resultatet.
-          </p>
-          <ul>
-            {feed.sources.map((source) => {
-              const info = JOB_WATCH_SOURCES.find((s) => s.id === source.id)!;
-              return (
-                <li key={source.id}>
-                  <a href={info.url} target="_blank" rel="noopener noreferrer">
-                    {info.name}
-                  </a>
-                  {source.status === "ok"
-                    ? ` · ${source.count} annonser efter källfilter · kontrollerad ${localTime(source.checkedAt)}`
-                    : source.lastSuccessfulAt
-                      ? ` · kunde inte uppdateras · visar senaste lyckade hämtningen från ${localTime(source.lastSuccessfulAt)}`
-                      : " · kunde inte hämtas ännu"}
-                </li>
-              );
-            })}
-          </ul>
-        </details>
-      )}
+
       {feed?.sources?.some((source) => source.status === "error") && (
         <p role="status">
           En annonskälla kunde inte uppdateras. Se Källor och sökurval.
@@ -303,7 +303,7 @@ export function JobWatch({
           >
             Ångra bortval
           </button>
-          <label className="job-dismissal-reason">
+          <details><summary>Ange orsak</summary><label className="job-dismissal-reason">
             Orsak till bortval (valfritt)
             <select
               value={
@@ -324,7 +324,7 @@ export function JobWatch({
                 </option>
               ))}
             </select>
-          </label>
+          </label></details>
         </div>
       )}
       {lastSelected && <div role="status"><button className="text-button" onClick={() => { onClearDecision(lastSelected); setLastSelected(null); setScreened(n => Math.max(0, n - 1)); setDecisionMessage("Valet är ångrat."); }}>Ångra senaste urval</button></div>}
@@ -369,7 +369,7 @@ export function JobWatch({
                         }
                       }}
                     >
-                      {job ? "Bedöm nu" : "Lägg i mitt urval"}
+                      {job ? "Bedöm nu" : "Lägg i sparade jobb"}
                     </button>
                     <a
                       href={decision.url}
@@ -388,18 +388,18 @@ export function JobWatch({
       {!loading && (
         <div className="job-review-overview stack">
           <div className="career-actions" role="group" aria-label="Visa jobbträffar">
-            {showExcluded && <button className="text-button" onClick={() => onView("review")}>Till sållningen</button>}
-            {excluded.length > 0 && <button className="text-button" aria-pressed={showExcluded} onClick={() => onView("excluded")}>Bortsorterade ({excluded.length})</button>}
+            {showExcluded && <button className="text-button" onClick={() => onView("review")}>Till nya jobb</button>}
+            {!showShortlist && excluded.length > 0 && <button className="text-button" aria-pressed={showExcluded} onClick={() => onView("excluded")}>Bortsorterade ({excluded.length})</button>}
           </div>
-          {showShortlist ? <p>Rangordna dina intressanta jobb. Påbörja ansökan när du vill arbeta vidare med ett jobb.</p> : (
+          {!showShortlist && (
             <>
-              <p role="status"><strong>{queue.length} kvar att bedöma</strong> · {screened} bedömda i detta pass · {shortlist.length} i urvalet</p>
+              <p role="status"><strong>{queue.length} kvar att bedöma</strong> · {screened} bedömda i detta pass · {shortlist.length} sparade</p>
               {screened + queue.length > 0 && <progress aria-label="Sållningsframsteg" value={screened} max={screened + queue.length} style={{width: "100%"}} />}
-              <p className="help">Högerpil = Intressant. Vänsterpil = Ointressant. Du kan avbryta när som helst; obesvarade jobb ligger kvar.</p>
-              {!queue.length && <div className="career-card stack"><h3>Inga fler jobb i kön</h3><button className="button primary" onClick={() => onView("shortlist")}>Gå till mitt urval</button></div>}
+
+              {!queue.length && <div className="career-card stack"><h3>Inga fler jobb i kön</h3><button className="button primary" onClick={() => onView("shortlist")}>Gå till sparade jobb</button></div>}
             </>
           )}
-          {showShortlist && !shortlist.length && <p>Ditt urval är tomt. Markera Intressant bland träffarna.</p>}
+          {showShortlist && !shortlist.length && <p>Du har inga sparade jobb. Välj Spara under Nya jobb.</p>}
         </div>
       )}
       {showing.map(({ job: j, review }, index) => (
@@ -409,22 +409,13 @@ export function JobWatch({
           aria-label={`${j.role} · ${j.organization}`}
         >
           <h3>{showShortlist ? (index + 1) + ". " : ""}{j.role}</h3>
-          {showShortlist && <div className="career-actions">
+          {showShortlist && <details><summary>Ändra ordning</summary><div className="career-actions">
             <button type="button" className="text-button" disabled={index === 0} onClick={() => move(index, -1)} aria-label={"Flytta upp " + j.role}>↑ Flytta upp</button>
             <button type="button" className="text-button" disabled={index === shortlist.length - 1} onClick={() => move(index, 1)} aria-label={"Flytta ned " + j.role}>↓ Flytta ned</button>
-          </div>}
+          </div></details>}
           {showShortlist && !candidates.includes(j) && <p className="help">Annonsen finns inte i senaste hämtningen. Kontrollera originallänken innan du går vidare.</p>}
           {showShortlist && j.deadline && j.deadline < currentDate && <p className="help">Sista ansökningsdag har passerat.</p>}
           <p>{j.organization}{j.location ? " · " + j.location : ""}</p>
-          {j.sourceId && (
-            <p className="muted">
-              Källa:{" "}
-              {
-                JOB_WATCH_SOURCES.find((source) => source.id === j.sourceId)
-                  ?.name
-              }
-            </p>
-          )}
           <p>
             {j.deadline
               ? "Sök senast " + j.deadline
@@ -448,6 +439,7 @@ export function JobWatch({
           {decisionForJob(decisions, watchJobUrls(j))?.kind === "later" && <p className="job-review-reason">Tidigare uppskjuten · dags att bedöma igen.</p>}
           <details open={showShortlist ? undefined : detailsOpen} onToggle={event => { if (!showShortlist) setDetailsOpen(event.currentTarget.open); }}>
             <summary>Visa krav och detaljer</summary>
+            {j.sourceId && <p>{JOB_WATCH_SOURCES.find(source => source.id === j.sourceId)?.name}</p>}
           {review.preference && <p>{review.preference}</p>}
           {review.interest && <p>{review.interest}</p>}
 
@@ -522,54 +514,62 @@ export function JobWatch({
             >
               Öppna annons
             </a>
+            {(!j.deadline || j.deadline >= currentDate) && (
+              <JobAgent id={id} source={j.url} primary={showShortlist} label="Skriv med agenten" onStart={() => startJob(j)} />
+            )}
             {showShortlist ? (
             <button
-              className="button primary"
+              className="button secondary"
               disabled={!!j.deadline && j.deadline < currentDate}
               onClick={() =>
-                onSave({
-                  id: uid(),
-                  role: j.role,
-                  organization: j.organization,
-                  location: j.location.slice(0, 200),
-                  status: "draft",
-                  deadline: j.deadline,
-                  nextAction: "Förbered ansökan",
-                  nextActionKind: "task",
-                  nextActionOwner: "Jag",
-                  followUpDate: "",
-                  notes: j.summary.slice(0, 4000),
-                  advertisement: {
-                    url: j.url,
-                    text: j.text ?? "",
-                    ...(j.additionalUrls?.length
-                      ? { additionalUrls: j.additionalUrls }
-                      : {}),
-                    ...(j.applicationUrl
-                      ? { applicationUrl: j.applicationUrl }
-                      : {}),
-                  },
-                })
+                startJob(j)
               }
             >
-              Påbörja ansökan
+              Fortsätt manuellt
             </button>
             ) : (
-              <button className="button primary" onClick={() => decide(j, true)}>Intressant</button>
+              <button className="button primary" onClick={() => decide(j, true)}>Spara →</button>
             )}
             {showShortlist && <button className="text-button" onClick={() => {
               onClearDecision(j.url);
               setDecisionMessage(j.role + " har tagits bort från urvalet.");
-            }}>Tillbaka till träffar</button>}
+            }}>Till nya jobb</button>}
             <button
               className="text-button"
               onClick={() => decide(j, false)}
             >
-              Ointressant
+              ← Välj bort
             </button>
           </div>
         </article>
       ))}
+      {!!feed?.sources?.length && (
+        <details className="career-card">
+          <summary>Källor och sökurval</summary>
+          <p>{JOB_WATCH_PROFILE}</p>
+          <p>
+            Källorna kontrolleras automatiskt varje dag. Uppdatera hämtar
+            senaste resultatet.
+          </p>
+          <ul>
+            {feed.sources.map((source) => {
+              const info = JOB_WATCH_SOURCES.find((s) => s.id === source.id)!;
+              return (
+                <li key={source.id}>
+                  <a href={info.url} target="_blank" rel="noopener noreferrer">
+                    {info.name}
+                  </a>
+                  {source.status === "ok"
+                    ? ` · ${source.count} annonser efter källfilter · kontrollerad ${localTime(source.checkedAt)}`
+                    : source.lastSuccessfulAt
+                      ? ` · kunde inte uppdateras · visar senaste lyckade hämtningen från ${localTime(source.lastSuccessfulAt)}`
+                      : " · kunde inte hämtas ännu"}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
       {!!hidden.size && (
         <button
           className="text-button"

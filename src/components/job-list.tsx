@@ -1,4 +1,6 @@
 "use client";
+import { JobAgent } from "./job-agent";
+import { useCvProject } from "./use-cv-project";
 import { useEffect, useState } from "react";
 import type { AppData, JobApplication } from "@/lib/types";
 import {
@@ -51,6 +53,7 @@ export function JobList({
   onTogglePick: (id: string) => void;
   resumeId: string | null;
 }) {
+  const { id } = useCvProject();
   const [boundary, setBoundary] = useState(planningBoundary);
   useEffect(() => {
     const timer = setInterval(() => setBoundary(planningBoundary()), 60000);
@@ -64,24 +67,16 @@ export function JobList({
   const drafts = todo.filter((row) => row.application.status === "draft" && !expired(row));
   const followups = todo.filter((row) => row.application.status !== "draft");
   const expiredDrafts = todo.filter(expired);
-  const waiting = rows.filter((row) => row.lane === "waiting");
+
   const urgent = todo.filter((row) =>
     !expired(row) && Boolean(row.date && row.date <= addDays(boundary.date, 3)),
   );
-  const chooseWork = (filter: JobWorkFilter) => {
-    onWorkFilter(filter);
-    onQuery("");
-    onLane("todo");
-  };
+
   const pickedIds = weeklyJobIds(data, week);
   const picks = pickedIds.flatMap((id) =>
     rows.filter((row) => row.application.id === id),
   );
-  // Prefer imminent deadlines, then this week's selected jobs.
-  // Expired drafts need manual review, never a suggestion to submit.
-  const recommendation = urgent[0] ??
-    picks.find((row) => row.lane === "todo" && !expired(row)) ??
-    todo.find((row) => !expired(row));
+
   const resume = rows.find(
     (row) => row.application.id === resumeId && row.lane !== "closed",
   );
@@ -114,7 +109,7 @@ export function JobList({
       <div className="job-toolbar">
         <div>
           <h2>Mina jobb</h2>
-          <p>Prioritera veckans jobb direkt i listan. Närmaste deadline går först.</p>
+
         </div>
         <div className="career-actions">
           <button className="button primary" onClick={onAdd}>
@@ -125,39 +120,14 @@ export function JobList({
           </button>
         </div>
       </div>
-      <section className="career-card stack" aria-label="Jobbsökandets arbetsflöde">
-        {recommendation ? (
-          <div className="stack">
-            <h4>Rekommenderad nästa insats</h4>
-            <p><strong>{recommendation.application.role}</strong> · {recommendation.application.organization}</p>
-            <p>{recommendation.next}{recommendation.date ? " · " + recommendation.date : ""}</p>
-            <p className="help">{urgent.includes(recommendation) ? "Nära deadline eller dags för uppföljning." : picks.includes(recommendation) ? "Ett av veckans valda jobb." : "Nästa öppna arbetsuppgift."}</p>
-            <div className="career-actions">
-              <button type="button" className="button primary" onClick={() => onPrimary(recommendation)}>
-                Arbeta med rekommenderat jobb
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="stack"><p>Inget jobb kräver en insats just nu.</p><div className="career-actions"><button type="button" className="button primary" onClick={onWatch}>Sålla nya jobb</button></div></div>
-        )}
-        {expiredDrafts.length > 0 && (
-          <div className="stack">
-            <p><strong>{expiredDrafts.length} utkast med passerad ansökningsdag.</strong> Kontrollera om tjänsten fortfarande är öppen eller avsluta utkastet.</p>
-            <div className="career-actions">
-              <button type="button" className="button secondary" onClick={() => chooseWork("expired")}>
-                Granska passerade deadlines
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
+      <details>
+        <summary>Veckans prioriteringar ({picks.length}/3){resume ? " och senaste jobb" : ""}</summary>
       <section className="career-actions" aria-label="Veckoprioritering">
         <button type="button" className="text-button" aria-label="Föregående valvecka" onClick={() => onWeek(addDays(week, -7))}>←</button>
         <p>Vecka {weekNumber(week)} · {picks.length} av 3 prioriterade</p>
         <button type="button" className="text-button" aria-label="Nästa valvecka" onClick={() => onWeek(addDays(week, 7))}>→</button>
       </section>
-      {resume && resume.application.id !== recommendation?.application.id && (
+      {resume && (
         <section className="job-resume" aria-label="Fortsätt där du slutade">
           <div>
             <h3>Fortsätt där du slutade</h3>
@@ -175,6 +145,7 @@ export function JobList({
           </button>
         </section>
       )}
+      </details>
       <div
         className="job-lanes"
         role="group"
@@ -194,15 +165,9 @@ export function JobList({
           ),
         )}
       </div>
-      <p className="help">
-        {lane === "todo"
-          ? "Närmaste deadline och nästa steg först. Välj ett jobb att fortsätta med."
-          : lane === "waiting"
-            ? "Här ligger väntan och framtida bevakningar. Jobbet flyttas till Att göra när det är dags att följa upp."
-            : "Avslag och avslutade processer finns kvar med dokument och historik."}
-      </p>
+      <div style={{display:"flex",alignItems:"end",flexWrap:"wrap",gap:".6rem"}}>
       {lane === "todo" && (
-        <label className="job-search">
+        <label className="job-search" style={{flex:"1 1 14rem", minWidth:0}}>
           Typ av nästa steg
           <select value={workFilter} onChange={(event) => {
             const value = event.target.value;
@@ -215,8 +180,8 @@ export function JobList({
           </select>
         </label>
       )}
-      <label className="job-search">
-        Sök jobb
+      <label className="job-search" style={{flex:"1 1 14rem", minWidth:0}}>
+        Filtrera jobb
         <input
           type="search"
           value={query}
@@ -225,9 +190,11 @@ export function JobList({
           placeholder="Tjänst, arbetsgivare eller nästa steg"
         />
       </label>
-      <p role="status">
+      </div>
+      <p role="status" className="sr-only">
         {visible.length} jobb · {JOB_LANES[lane]}
       </p>
+      {!visible.length && lane === "todo" && !query && workFilter === "all" && <button className="button secondary" onClick={onWatch}>Visa nya jobb</button>}
       {!rows.length && (
         <p>
           Spara ett jobb från en länk eller annonstext. Du kan komplettera
@@ -326,14 +293,18 @@ export function JobList({
                     : "Välj när det passar")}
             </p>
             <div className="job-row-actions">
+              {row.application.status === "draft" && !expired(row) && (
+                <JobAgent id={id} source={row.application.advertisement?.url} />
+              )}
               <button
                 className={
-                  lane === "todo" ? "button primary" : "button secondary"
+                  lane === "todo" && row.application.status !== "draft" ? "button primary" : "button secondary"
                 }
                 onClick={() => onPrimary(row)}
               >
                 {row.primary}
               </button>
+              <details><summary>Mer</summary>
               <button
                 className="text-button"
                 onClick={() => onMessage(row.application)}
@@ -346,7 +317,7 @@ export function JobList({
                 onClick={() => onRemove(row.application)}
               >
                 Ta bort
-              </button>
+              </button></details>
             </div>
           </article>
         ))}

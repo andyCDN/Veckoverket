@@ -1,4 +1,6 @@
 "use client";
+import { JobAgent } from "./job-agent";
+import { useCvProject } from "./use-cv-project";
 import { useRef } from "react";
 import type { JobSection, JobWatchView } from "@/lib/use-job-navigation";
 import styles from "./job-navigation.module.css";
@@ -34,6 +36,7 @@ export function JobNavigationBar({
   onDeadlines: () => void;
   onWeek: () => void;
 }) {
+  const { id } = useCvProject();
   const tools = useRef<HTMLDetailsElement>(null);
   const run = (action: () => void) => {
     tools.current?.removeAttribute("open");
@@ -47,13 +50,13 @@ export function JobNavigationBar({
         aria-label="Jobbverktyg"
       >
         <button type="button" className="button secondary" aria-pressed={tab === "watch" && watchView !== "shortlist"} onClick={() => run(() => onWatchView("review"))}>
-          Sålla{watchCount !== undefined ? " (" + watchCount + ")" : ""}
+          Nya jobb{watchCount !== undefined ? " (" + watchCount + ")" : ""}
         </button>
         <button type="button" className="button secondary" aria-pressed={tab === "watch" && watchView === "shortlist"} onClick={() => run(() => onWatchView("shortlist"))}>
-          Välj ({shortlistedCount})
+          Sparade ({shortlistedCount})
         </button>
         <button type="button" className="button secondary" aria-pressed={tab === "applications" || tab === "deadlines"} onClick={() => run(() => onSelect("applications"))}>
-          Sök ({activeCount})
+          Mina jobb<span className="sr-only">, {activeCount} utkast</span>
         </button>
       </div>
       <div className={styles.context}>
@@ -69,14 +72,16 @@ export function JobNavigationBar({
               {back.label}
             </button>
           )}
-          <button type="button" className="text-button" aria-pressed={tab === "report"} onClick={() => run(() => onSelect("report"))}>Rapportunderlag</button>
-          <span aria-current="location" className={styles.contextLabel}>
+          {!back && <JobAgent id={id} />}
+
+          <span aria-current="location" hidden className={styles.contextLabel}>
             {context}
           </span>
         </div>
         <details ref={tools} className={styles.tools}>
           <summary>Fler verktyg</summary>
           <div className={styles.menu}>
+            <button type="button" className="text-button" aria-pressed={tab === "report"} onClick={() => run(() => onSelect("report"))}>Rapportunderlag</button>
             <button
               type="button"
               className="text-button"

@@ -613,7 +613,7 @@ export function CareerView({
                 className="button secondary"
                 onClick={() => setCvId(a.id)}
               >
-                Skapa CV för jobbet ↗
+                Ansökningsagenten
               </button>
               {!isClosedApplication(a) && (
                 <section
@@ -887,7 +887,7 @@ export function CareerView({
         back={
           detailedApplication
             ? {
-                label: backTarget === "watch" && navigation.watchView === "shortlist" ? "Till mitt urval" : backLabels[backTarget],
+                label: backTarget === "watch" && navigation.watchView === "shortlist" ? "Till sparade jobb" : backLabels[backTarget],
                 onClick: () =>
                   backTarget === "week"
                     ? onWeek()

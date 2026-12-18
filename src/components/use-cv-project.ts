@@ -11,11 +11,13 @@ export function useCvProject(source?: string) {
     };
     refresh();
     window.addEventListener("storage", refresh);
+    window.addEventListener("cv-project-change", refresh);
     window.addEventListener("focus", refresh);
     return () => {
       window.removeEventListener("storage", refresh);
+      window.removeEventListener("cv-project-change", refresh);
       window.removeEventListener("focus", refresh);
     };
   }, []);
-  return { home: projectHome(id), direct: projectTransfer(id, source) };
+  return { id, home: projectHome(id), direct: projectTransfer(id, source) };
 }
