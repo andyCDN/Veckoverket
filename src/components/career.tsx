@@ -408,26 +408,9 @@ export function CareerView({
         )}
         <div className="application-status">
           <span>{statuses[a.status]}</span>
-          {!step && (
-            <span>
-              {a.status === "sent" ? "Väntar på svar" : applicationAttention(a)}
-            </span>
-          )}
+          {a.status === "draft" && a.deadline && <span>Sök senast {a.deadline}</span>}
+          {!step && a.status !== "sent" && a.status !== "draft" && <span>{applicationAttention(a)}</span>}
         </div>
-        {a.deadline && <p>Deadline: {a.deadline}</p>}
-        {!isClosedApplication(a) && (
-          <button
-            className="text-button job-pick-button"
-            aria-pressed={(
-              data.jobSearch?.weeklyPicks?.[pickWeek] ?? []
-            ).includes(a.id)}
-            onClick={() => togglePick(a.id)}
-          >
-            {(data.jobSearch?.weeklyPicks?.[pickWeek] ?? []).includes(a.id)
-              ? "Vald denna vecka"
-              : "Välj till veckan"}
-          </button>
-        )}
         {initialRecord?.kind === "application" && initialRecord.id === a.id && (
           <p className="check-in-plan">
             <strong>Första lilla steget</strong>
@@ -471,7 +454,6 @@ export function CareerView({
             nextStep={step}
             onSent={() => setSentId(a.id)}
             onMaterials={() => setMaterialsId(a.id)}
-            onSession={() => setSessionEditing(a.id)}
             onFollowUp={() => setSentId(a.id)}
             onNextStep={() => {
               if (!step) {
@@ -506,26 +488,16 @@ export function CareerView({
             }}
           />
         )}
-        {a.advertisement?.text && (
-          <JobRequirements
-            text={a.advertisement.text}
-            jobKeys={
-              applicationAdvertisementUrls(a).length
-                ? applicationAdvertisementUrls(a)
-                : [`application:${a.id}`]
-            }
-            profile={data.jobSearch?.cvProfile}
-            onCheck={checkRequirement}
-            onProfile={() => setCvProfileOpen(true)}
-          />
-        )}
-        {a.status === "sent" && !step && (
-          <button
-            className="button secondary"
-            onClick={() => setApplication(a)}
-          >
-            Lägg till nästa steg
-          </button>
+        {a.status !== "draft" && (
+        <button
+          className="button secondary"
+          onClick={() => {
+            setMessageApplicationId(a.id);
+            setMessageOpen(true);
+          }}
+        >
+          Klistra in besked
+        </button>
         )}
         {a.status !== "draft" && a.status !== "sent" && (
           <section className="application-next-step">
@@ -548,24 +520,23 @@ export function CareerView({
             )}
           </section>
         )}
-        <button
-          className="button secondary"
-          onClick={() => {
-            setMessageApplicationId(a.id);
-            setMessageOpen(true);
-          }}
-        >
-          Klistra in besked
-        </button>
-        <button className="text-button" onClick={() => removeJob(a)}>
-          Ta bort jobbet
-        </button>
+        {a.advertisement?.text && (
+          <JobRequirements
+            text={a.advertisement.text}
+            jobKeys={
+              applicationAdvertisementUrls(a).length
+                ? applicationAdvertisementUrls(a)
+                : [`application:${a.id}`]
+            }
+            profile={data.jobSearch?.cvProfile}
+            onCheck={checkRequirement}
+            onProfile={() => setCvProfileOpen(true)}
+          />
+        )}
         {a.status !== "draft" && a.status !== "sent" && (
-          <section
-            className="job-material-summary stack"
-            aria-label="Annons och dokument"
-          >
-            <h3>Annons och dokument</h3>
+          <details>
+            <summary>Annons och dokument</summary>
+            <div className="stack">
             {applicationAdvertisementUrls(a).map((url, index) => (
               <a key={url} href={url} target="_blank" rel="noopener noreferrer">
                 {index === 0
@@ -593,7 +564,8 @@ export function CareerView({
                 {m.sentOn ? ` · Skickat ${m.sentOn}` : ""}
               </a>
             ))}
-          </section>
+            </div>
+          </details>
         )}
         <section
           className="application-details"
@@ -607,8 +579,32 @@ export function CareerView({
                 : undefined
             }
           >
-            <summary>Fler verktyg för ansökan</summary>
+            <summary>Fler val och historik</summary>
             <div className="stack">
+        {!isClosedApplication(a) && (
+          <button
+            className="text-button job-pick-button"
+            aria-pressed={(
+              data.jobSearch?.weeklyPicks?.[pickWeek] ?? []
+            ).includes(a.id)}
+            onClick={() => togglePick(a.id)}
+          >
+            {(data.jobSearch?.weeklyPicks?.[pickWeek] ?? []).includes(a.id)
+              ? "Vald denna vecka"
+              : "Välj till veckan"}
+          </button>
+        )}
+            {a.status === "draft" && (
+              <button className="text-button" onClick={() => setSessionEditing(a.id)}>Välj jobbsökarpass</button>
+            )}
+        {a.status === "sent" && !step && (
+          <button
+            className="button secondary"
+            onClick={() => setApplication(a)}
+          >
+            Lägg till nästa steg
+          </button>
+        )}
               <button
                 className="button secondary"
                 onClick={() => setCvId(a.id)}
@@ -850,6 +846,9 @@ export function CareerView({
                   onClose={() => {}}
                 />
               </details>
+        <button className="text-button" onClick={() => removeJob(a)}>
+          Ta bort jobbet
+        </button>
             </div>
           </details>
         </section>
@@ -858,8 +857,8 @@ export function CareerView({
   };
   const backTarget = navigation.returnTo ?? "applications";
   const backLabels = {
-    applications: "Till jobblistan",
-    watch: "Till jobbspaningen",
+    applications: "Till Mina jobb",
+    watch: "Till nya jobb",
     report: "Till rapportunderlaget",
     week: "Till veckans arbete",
   };
@@ -993,7 +992,7 @@ export function CareerView({
           onRestore={(url) => onChange(restoreDismissedJobs(data, url), data)}
           onSave={(a) => {
             if (
-              (a.advertisement?.text.trim().length ?? 0) >= 180 &&
+              a.advertisement?.url && a.role.trim() && a.organization.trim() &&
               !jobMatches(a, applications).length
             ) {
               const next = clearJobDecision(
@@ -1010,7 +1009,7 @@ export function CareerView({
               setDetailId(a.id);
               setJobLane("todo");
               setMessage(
-                "Jobbet är sparat som utkast. Fortsätt med nästa steg.",
+                "Utkast sparat.",
               );
               return;
             }
@@ -2452,3 +2451,4 @@ export function BookingForm({
     </Modal>
   );
 }
+

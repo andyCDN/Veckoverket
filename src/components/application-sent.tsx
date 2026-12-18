@@ -32,25 +32,15 @@ export function ApplicationSent({
           setError(onSave(date) ?? "");
         }}
       >
-        {mode === "send" ? (
-          <p>
-            Bekräfta när du har skickat ansökan. Status och historik uppdateras
-            i Veckoverket.
-          </p>
-        ) : (
-          <p>
-            Välj när du vill följa upp den skickade ansökan. Status och dokument
-            bevaras.
-          </p>
-        )}
-        {mode === "send" && application.nextAction && (
+        {mode === "send" && <p>Bekräfta först när du har skickat ansökan till arbetsgivaren.</p>}
+        {mode === "send" && application.nextAction && application.nextAction !== "Förbered ansökan" && (
           <p>
             Nuvarande nästa steg ”{application.nextAction}” ersätts med väntan
             på arbetsgivaren.
           </p>
         )}
         <label>
-          Bevaka igen (valfritt)
+          Följ upp (valfritt)
           <input
             type="date"
             min={today()}
@@ -58,22 +48,13 @@ export function ApplicationSent({
             onChange={(e) => setDate(e.target.value)}
           />
         </label>
-        <p className="help">
-          Uppföljningsdatumet avgör när appen påminner dig. Sparade dokument och
-          kalenderutfall behålls. Inget nytt kalenderpass bokas.
-        </p>
-        <p className="help">
-          {application.deadline
-            ? "Förslag: en vecka efter sista ansökningsdag (" + application.deadline + "), tidigast idag."
-            : "Förslag: om en vecka eftersom sista ansökningsdag saknas."} Ändra datumet om arbetsgivaren har angett när du får besked.
-        </p>
         {date && (
           <button
             type="button"
             className="text-button"
             onClick={() => setDate("")}
           >
-            Ingen bevakning för den här ansökan
+            Ingen påminnelse
           </button>
         )}
         {error && <p role="alert">{error}</p>}

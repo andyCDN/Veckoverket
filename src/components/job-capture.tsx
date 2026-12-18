@@ -32,7 +32,7 @@ export function JobCapture({
   onSpontaneous: () => void;
 }) {
   const [source, setSource] = useState(initialJob?.advertisement?.url ?? "");
-  const [draft, setDraft] = useState<JobApplication | null>(null);
+  const [draft, setDraft] = useState<JobApplication | null>(initialJob ?? null);
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [error, setError] = useState("");
@@ -126,42 +126,15 @@ export function JobCapture({
   return (
     <Modal
       title="Lägg till jobb"
-      description={
-        initialJob
-          ? "Börja med annonsen. Granska uppgifterna innan du sparar."
-          : "Välj jobb från en annons eller en redan skickad spontanansökan. Granska uppgifterna innan du sparar."
-      }
+      description={draft ? "Kontrollera tjänst och arbetsgivare." : "Klistra in en länk eller annonstext."}
       onClose={onClose}
     >
       {!draft ? (
         <div className="stack">
-          {!initialJob && (
-            <div
-              className="career-actions"
-              role="group"
-              aria-label="Typ av ansökan"
-            >
-              <button
-                type="button"
-                className="button primary"
-                aria-pressed="true"
-              >
-                Jobb från annons
-              </button>
-              <button
-                type="button"
-                className="button secondary"
-                onClick={onSpontaneous}
-                disabled={busy}
-              >
-                Spontanansökan
-              </button>
-            </div>
-          )}
           <label>
             Länk eller annonstext
             <textarea
-              rows={8}
+              rows={4}
               maxLength={60000}
               value={source}
               onChange={(e) => setSource(e.target.value)}
@@ -169,11 +142,6 @@ export function JobCapture({
               disabled={busy}
             />
           </label>
-          <p className="help">
-            Länkar från Platsbanken och LinkedIn kan läsas automatiskt. Du kan
-            också klistra in annonstexten. Granska titel, arbetsgivare och
-            annonstext innan du sparar.
-          </p>
           <button
             className="button primary"
             disabled={busy || !source.trim()}
@@ -181,7 +149,7 @@ export function JobCapture({
               void review();
             }}
           >
-            {busy ? "Läser annonsen…" : "Läs uppgifter"}
+            {busy ? "Läser annonsen…" : "Hämta uppgifter"}
           </button>
           <button
             className="text-button"
@@ -192,6 +160,16 @@ export function JobCapture({
           >
             Fyll i själv
           </button>
+          {!initialJob && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={onSpontaneous}
+                disabled={busy}
+              >
+                Spontanansökan
+              </button>
+          )}
         </div>
       ) : (
         <form
@@ -229,7 +207,6 @@ export function JobCapture({
             );
           }}
         >
-          <h3>Granska jobbet</h3>
           {message && <p role="status">{message}</p>}
           {Boolean(draft.advertisement?.additionalUrls?.length) && (
             <p className="help">
@@ -385,12 +362,9 @@ export function JobCapture({
               </label>
             </div>
           </details>
-          <p className="help">
-            Jobbet sparas som utkast. Fortsätt med CV och ansökan i arbetsvyn.
-          </p>
           {error && <p role="alert">{error}</p>}
           <div className="career-actions">
-            <button className="button primary">Spara jobb</button>
+            <button className="button primary">Spara och öppna</button>
             <button
               type="button"
               className="text-button"

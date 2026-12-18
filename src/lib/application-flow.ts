@@ -10,15 +10,14 @@ import { saveApplication } from "./applications";
 
 export function applicationStage(job: JobApplication) {
   if (job.status !== "draft") return "waiting" as const;
-  if (!job.advertisement?.text.trim()) return "advertisement" as const;
+  if (job.preparation?.applicationOpenedAt) return "send" as const;
+  if (!job.advertisement?.text.trim() && !job.advertisement?.url) return "advertisement" as const;
   if (
     !job.preparation?.cvReadyAt &&
     !job.materials?.some((material) => material.kind === "cv")
   )
     return "cv" as const;
-  return job.preparation?.applicationOpenedAt
-    ? ("send" as const)
-    : ("apply" as const);
+  return "apply" as const;
 }
 export function suggestedFollowUpDate(date = today(), deadline?: string) {
   if (!deadline || !isLocalDate(deadline)) return addDays(date, 7);

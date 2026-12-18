@@ -13,7 +13,6 @@ export function ApplicationWork({
   onUpdate,
   onSent,
   onMaterials,
-  onSession,
   onFollowUp,
   onNextStep,
   nextStep,
@@ -25,7 +24,6 @@ export function ApplicationWork({
   ) => string | undefined;
   onSent: () => void;
   onMaterials: () => void;
-  onSession: () => void;
   onFollowUp: () => void;
   onNextStep: () => void;
   nextStep?: {
@@ -91,57 +89,25 @@ export function ApplicationWork({
       );
     } catch {
       setMessage(
-        "Kopiera texten under Visa CV-underlag och klistra in den i ChatGPT. Jobbet ligger kvar här.",
+        "Kopiera texten under Annons och dokument → Visa CV-underlag och klistra in den i ChatGPT. Jobbet ligger kvar här.",
       );
     }
   };
-  const index =
-    stage === "advertisement"
-      ? 0
-      : stage === "cv"
-        ? 1
-        : stage === "apply" || stage === "send"
-          ? 2
-          : 3;
+  const waiting = stage === "waiting";
+  const opened = stage === "send";
+  const canWrite = Boolean(direct || application.advertisement?.text.trim() || application.advertisement?.url);
+  const writeFirst = !opened && stage !== "apply" && canWrite;
   return (
-    <section
-      ref={root}
-      className="application-work stack"
-      aria-label="Ansökans arbetsläge"
-    >
-      <ol className="application-progress" aria-label="Steg i ansökan">
-        {["Annons", "CV", "Ansökan", "Uppföljning"].map((title, i) => (
-          <li
-            key={title}
-            aria-current={index === i ? "step" : undefined}
-            className={i < index ? "is-complete" : ""}
-          >
-            {i + 1}. {title}
-          </li>
-        ))}
-      </ol>
+    <section ref={root} className="application-work stack" aria-label="Ansökans arbetsläge">
       <div className="application-work-focus stack">
-        <h3>
-          {stage === "advertisement"
-            ? "Börja med annonsunderlaget"
-            : stage === "cv"
-              ? "Förbered dina ansökningshandlingar"
-              : stage === "apply"
-                ? "Dags att skicka ansökan"
-                : stage === "waiting"
-                  ? task
-                    ? "Nästa steg för ansökan"
-                    : "Ansökan är skickad"
-                  : "Bekräfta när ansökan är skickad"}
-        </h3>
-        {stage === "waiting" ? (
+        {waiting ? (
           <>
             <p>
               {task
                 ? task.title
                 : application.followUpDate
                   ? `Väntar på svar från ${application.organization}. Följ upp ${application.followUpDate}.`
-                  : `Väntar på svar från ${application.organization}. Inget bevakningsdatum är valt.`}
+                  : `Väntar på svar från ${application.organization}. Ingen påminnelse vald.`}
             </p>
             {task && (
               <p>
@@ -159,144 +125,53 @@ export function ApplicationWork({
               Ändra uppföljning
             </button>
           </>
-        ) : stage === "advertisement" ? (
-          <>
-            <p>
-              Lägg till hela annonstexten så att krav och CV-underlag finns
-              samlade här.
-            </p>
-            <button className="button primary" onClick={onMaterials}>
-              Komplettera annonsen
-            </button>
-            {direct && <a className="button secondary" href={direct} target="_blank" rel="noopener noreferrer">Öppna ansökningsagenten med annonslänk ↗</a>}
-          </>
-        ) : stage === "cv" ? (
-          <>
-            <p>
-              {direct
-                ? "Öppna CV-projektet med annonslänken förifylld. Granska uppdraget och tryck på Skicka i ChatGPT."
-                : "Underlaget kopieras när du öppnar ChatGPT. Klistra in det där för att börja."}
-            </p>
-            <a
-              className="button primary"
-              href={direct || home || CV_AGENT_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(event) => {
-                external.current = event.currentTarget;
-                if (!direct) void copy();
-              }}
-            >
-              Öppna ansökningsagenten ↗
-            </a>
-            <details>
-              <summary>Visa CV-underlag</summary>
-              <label>
-                Underlag till CV-agenten
-                <textarea
-                  rows={7}
-                  readOnly
-                  value={prompt}
-                  onFocus={(event) => event.target.select()}
-                />
-              </label>
-              <button className="text-button" onClick={() => void copy()}>
-                Kopiera CV-underlag
-              </button>
-            </details>
-            <label>
-              CV-länk (valfritt)
-              <input
-                type="url"
-                maxLength={2048}
-                value={cvUrl}
-                onChange={(event) => setCvUrl(event.target.value)}
-                placeholder="Länk till ditt färdiga CV"
-              />
-            </label>
-            <p className="help">
-              Lägg till brev och övriga Canva-länkar under Dokumentunderlag.
-            </p>
-            <button
-              className="button secondary"
-              onClick={() => setError(onUpdate("cv-ready", cvUrl.trim()) ?? "")}
-            >
-              CV klart – gå vidare
-            </button>
-          </>
         ) : (
           <>
-            <p>
-              {stage === "apply"
-                ? "Öppna arbetsgivarens sida och använd ditt anpassade CV. Fortsätt här när du har skickat ansökan."
-                : "Ansökningssidan har öppnats. Bekräfta nedan när du faktiskt har skickat ansökan."}
-            </p>
-            {stage === "send" && (
-              <button className="button primary" onClick={onSent}>
-                Markera skickad
-              </button>
+            {opened && <p>Har du skickat ansökan till arbetsgivaren?</p>}
+            <div className="career-actions">
+              {opened && <button className="button primary" onClick={onSent}>Markera skickad</button>}
+              {canWrite ? (
+                <a className={writeFirst ? "button primary" : "text-button"}
+                  href={direct || home || CV_AGENT_URL} target="_blank" rel="noopener noreferrer"
+                  onClick={(event) => {
+                    external.current = event.currentTarget;
+                    if (!direct) void copy();
+                  }}>
+                  {direct ? "Skriv med agenten ↗" : "Kopiera underlag och öppna ChatGPT ↗"}
+                </a>
+              ) : (
+                <button className="button primary" onClick={onMaterials}>Lägg till annons</button>
+              )}
+              {applicationUrl && (
+                <a className={stage === "apply" ? "button primary" : "button secondary"}
+                  href={applicationUrl} target="_blank" rel="noopener noreferrer"
+                  onClick={(event) => {
+                    external.current = event.currentTarget;
+                    if (opened) return;
+                    const issue = onUpdate("application-opened");
+                    if (issue) {
+                      event.preventDefault();
+                      setError(issue);
+                    }
+                  }}>
+                  {opened ? "Tillbaka till arbetsgivaren ↗" : "Öppna ansökningssidan ↗"}
+                </a>
+              )}
+              {!opened && <button className="text-button" onClick={onSent}>Markera skickad</button>}
+            </div>
+            {writeFirst && direct && <p className="help">Annonslänken följer med. Tryck på Skicka i ChatGPT för att börja.</p>}
+            {!applicationUrl && application.advertisement?.text.trim() && (
+              <button className="text-button" onClick={onMaterials}>Lägg till ansökningslänk</button>
             )}
-            {applicationUrl ? (
-              <a
-                className={
-                  stage === "apply" ? "button primary" : "button secondary"
-                }
-                href={applicationUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(event) => {
-                  external.current = event.currentTarget;
-                  const issue = onUpdate("application-opened");
-                  if (issue) {
-                    event.preventDefault();
-                    setError(issue);
-                  }
-                }}
-              >
-                {stage === "apply"
-                  ? "Öppna ansökningssidan ↗"
-                  : "Öppna ansökningssidan igen ↗"}
-              </a>
-            ) : (
-              <button className="button primary" onClick={onMaterials}>
-                Lägg till ansökningslänk
-              </button>
-            )}
-            <a
-              className="text-button"
-              href={direct || home || CV_AGENT_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => { if (!direct) void copy(); }}
-            >
-              Öppna ansökningsagenten igen ↗
-            </a>
           </>
         )}
         {message && <p role="status">{message}</p>}
         {error && <p role="alert">{error}</p>}
       </div>
-      <div className="career-actions">
-        {stage !== "waiting" && (
-          <button className="button secondary" onClick={onSession}>
-            Välj befintligt jobbsökarpass
-          </button>
-        )}
-        <button className="text-button" onClick={onMaterials}>
-          Dokumentunderlag
-        </button>
-        {home && <a className="text-button" href="./cv-koppling.html" target="_blank" rel="noopener noreferrer">Hantera CV-koppling</a>}
-        {stage !== "send" && stage !== "waiting" && (
-          <button className="text-button" onClick={onSent}>
-            Markera skickad
-          </button>
-        )}
-      </div>
-      <section
-        className="job-material-summary stack"
-        aria-label="Annons och dokument"
-      >
-        <h3>Underlag för den här ansökan</h3>
+      <details>
+        <summary>Annons och dokument</summary>
+        <div className="stack">
+          <button className="text-button" onClick={onMaterials}>Redigera annons och dokument</button>
         {applicationAdvertisementUrls(application).map((url, i) => (
           <a key={url} href={url} target="_blank" rel="noopener noreferrer">
             {i === 0 ? "Öppna annons" : `Ytterligare annonskälla ${i + 1}`}
@@ -318,7 +193,47 @@ export function ApplicationWork({
             {material.title} · {material.version || "Ingen version"}
           </a>
         ))}
-      </section>
+          {!waiting && (
+            <>
+            <details>
+              <summary>Visa CV-underlag</summary>
+              <label>
+                Underlag till CV-agenten
+                <textarea
+                  rows={7}
+                  readOnly
+                  value={prompt}
+                  onFocus={(event) => event.target.select()}
+                />
+              </label>
+              <button className="text-button" onClick={() => void copy()}>
+                Kopiera CV-underlag
+              </button>
+            </details>
+              {stage === "cv" && <details>
+                <summary>Spara färdigt CV</summary>
+            <label>
+              CV-länk
+              <input
+                type="url"
+                maxLength={2048}
+                value={cvUrl}
+                onChange={(event) => setCvUrl(event.target.value)}
+                placeholder="Länk till ditt färdiga CV"
+              />
+            </label>
+            <button
+              className="button secondary" disabled={!cvUrl.trim()}
+              onClick={() => setError(onUpdate("cv-ready", cvUrl.trim()) ?? "")}
+            >
+              Spara CV
+            </button>
+              </details>}
+            </>
+          )}
+        {home && <a className="text-button" href="./cv-koppling.html" target="_blank" rel="noopener noreferrer">Hantera CV-koppling</a>}
+        </div>
+      </details>
     </section>
   );
 }
