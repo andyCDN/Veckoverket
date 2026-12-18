@@ -80,7 +80,7 @@ for (const width of [1440, 390]) {
     await expect(
       page
         .getByRole("region", { name: "Ansökans arbetsläge", exact: true })
-        .getByRole("link", { name: "Anpassa CV ↗", exact: true }),
+        .getByRole("link", { name: "Öppna ansökningsagenten ↗", exact: true }),
     ).toBeVisible();
     const detail = page.getByRole("region", {
       name: "Ansökans detaljer",

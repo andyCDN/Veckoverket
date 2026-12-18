@@ -85,11 +85,11 @@ export function ApplicationWork({
     try {
       await navigator.clipboard.writeText(prompt);
       setMessage(
-        "Underlaget är kopierat. Klistra in det i CV-agenten. Jobbet ligger kvar här när du återvänder.",
+        "Underlaget är kopierat. Klistra in det i ChatGPT för att starta ansökningsagenten. Jobbet ligger kvar här när du återvänder.",
       );
     } catch {
       setMessage(
-        "Kopiera texten under Visa CV-underlag och klistra in den i CV-agenten. Jobbet ligger kvar här.",
+        "Kopiera texten under Visa CV-underlag och klistra in den i ChatGPT. Jobbet ligger kvar här.",
       );
     }
   };
@@ -123,7 +123,7 @@ export function ApplicationWork({
           {stage === "advertisement"
             ? "Börja med annonsunderlaget"
             : stage === "cv"
-              ? "Anpassa ditt CV till jobbet"
+              ? "Förbered dina ansökningshandlingar"
               : stage === "apply"
                 ? "Dags att skicka ansökan"
                 : stage === "waiting"
@@ -170,8 +170,9 @@ export function ApplicationWork({
         ) : stage === "cv" ? (
           <>
             <p>
-              Underlaget kopieras när du öppnar CV-agenten. Klistra in det där.
-              När CV:t är klart fortsätter du här.
+              Underlaget kopieras när du öppnar ChatGPT. Klistra in det för att
+              starta ansökningsagenten: CV, eventuellt brev och urvalsfrågor.
+              Återvänd hit när du har godkänt handlingarna.
             </p>
             <a
               className="button primary"
@@ -183,7 +184,7 @@ export function ApplicationWork({
                 void copy();
               }}
             >
-              Anpassa CV ↗
+              Öppna ansökningsagenten ↗
             </a>
             <details>
               <summary>Visa CV-underlag</summary>
@@ -210,6 +211,9 @@ export function ApplicationWork({
                 placeholder="Länk till ditt färdiga CV"
               />
             </label>
+            <p className="help">
+              Lägg till brev och övriga Canva-länkar under Dokumentunderlag.
+            </p>
             <button
               className="button secondary"
               onClick={() => setError(onUpdate("cv-ready", cvUrl.trim()) ?? "")}
@@ -262,7 +266,7 @@ export function ApplicationWork({
               rel="noopener noreferrer"
               onClick={() => void copy()}
             >
-              Öppna CV-agenten igen ↗
+              Öppna ansökningsagenten igen ↗
             </a>
           </>
         )}

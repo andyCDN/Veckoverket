@@ -209,3 +209,7 @@ Måndagscheckens **Planera veckans mål och vanor** öppnar samma flöde och åt
 ### Jobbspaning – ytterligare källor
 
 Platsbanken hämtas via Arbetsförmedlingens JobSearch-API. Sökningen använder yrkesord, Stockholms län, utan distansundantag för andra orter, med fulltext, ansökningslänk och sista ansökningsdag där uppgifterna finns. Offentliga Jobb läses direkt från den publika listan för Stockholms län med Chromium, följt av respektive originalannons. Platsbanken och Offentliga Jobb får ett skärpt urval efter arbetsuppgifter, samhällsinriktning, specialistkrav och verifierad lokal placering; inget artificiellt tak används. Offentliga Jobbs direkthämtning måste verifieras mot den levande sidan. Kontrollera alltid originalannonsen om datum eller annonstext saknas. Ingen av API-hämtningarna använder privata uppgifter.
+
+### Ansökningsagent i ChatGPT
+
+I ansökans CV-steg kopierar **Öppna ansökningsagenten** ett uppdrag till urklipp och öppnar ChatGPT. Klistra in uppdraget för att använda `$ansokningsagent` (måste finnas tillgänglig på ditt konto). Uppdraget innehåller tjänst, arbetsgivare och annonsunderlag, inte privata anteckningar. CV och vid behov personligt brev samt urvalsfrågor förbereds i ChatGPT, och godkända Canva-länkar sparas manuellt under Dokumentunderlag. Inga ansökningar skickas automatiskt.

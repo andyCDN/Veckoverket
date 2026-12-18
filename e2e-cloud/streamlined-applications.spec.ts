@@ -266,7 +266,7 @@ for (const width of [1440, 390]) {
     await expect(prompt).toHaveValue(/Tjänst: Utredare/);
     expect(await prompt.inputValue()).not.toContain("Privat anteckning");
     const cvPopup = page.waitForEvent("popup");
-    await work.getByRole("link", { name: "Anpassa CV ↗", exact: true }).click();
+    await work.getByRole("link", { name: "Öppna ansökningsagenten ↗", exact: true }).click();
     const agent = await cvPopup;
     await expect(agent).toHaveURL(CV_AGENT_URL);
     await agent.close();

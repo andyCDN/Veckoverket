@@ -24,11 +24,11 @@ export function CvAgent({
     try {
       await navigator.clipboard.writeText(prompt);
       setMessage(
-        "Underlaget är kopierat. Klistra in det i CV-processen och skicka för att skapa ditt nya CV.",
+        "Underlaget är kopierat. Klistra in det i ChatGPT för att starta ansökningsagenten.",
       );
     } catch {
       setMessage(
-        "Kopieringen blockerades. Markera och kopiera underlaget nedan manuellt och klistra in det i CV-processen.",
+        "Kopieringen blockerades. Markera och kopiera underlaget nedan manuellt och klistra in det i ChatGPT.",
       );
     }
   };
@@ -40,13 +40,12 @@ export function CvAgent({
     >
       <div className="stack">
         <p>
-          Granska annonsen, öppna sedan din CV-process i ett nytt fönster och
-          klistra in underlaget. Där skapar du ett nytt CV med agentens hjälp.
+          Granska annonsen, öppna sedan ChatGPT och klistra in underlaget.
+          Ansökningsagenten anpassar CV, eventuellt brev och urvalsfrågor.
         </p>
         <p className="help">
-          Länken går till den befintliga konversationen i ditt CV-projekt.
-          Veckoverket kan inte skicka meddelanden eller hämta det färdiga CV:t
-          automatiskt.
+          Dina privata grunddokument stannar i ChatGPT. Veckoverket kan inte
+          skicka meddelanden eller hämta färdiga handlingar automatiskt.
         </p>
         <label>
           Annonstext för CV
@@ -143,12 +142,12 @@ export function CvAgent({
                 rel="noopener noreferrer"
                 onClick={() => void copy()}
               >
-                Kopiera och öppna CV-processen ↗
+                Kopiera och öppna ansökningsagenten ↗
               </a>
             </div>
             <p className="help">
-              När CV:t är klart: spara dokumentlänken under Dokumentunderlag på
-              ansökan. Annonsändringar här används bara för detta CV-underlag.
+              När handlingarna är godkända: spara länkarna under Dokumentunderlag
+              på ansökan. Annonsändringar här används bara för detta underlag.
             </p>
           </>
         )}

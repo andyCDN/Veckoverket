@@ -66,7 +66,7 @@ for (const mobile of [false, true]) {
     );
     const popupPromise = context.waitForEvent("page");
     await dialog
-      .getByRole("link", { name: "Kopiera och öppna CV-processen" })
+      .getByRole("link", { name: "Kopiera och öppna ansökningsagenten" })
       .click();
     const popup = await popupPromise;
     await expect(popup).toHaveURL(CV_AGENT_URL);
@@ -77,7 +77,11 @@ for (const mobile of [false, true]) {
     const copied = await page.evaluate(
       () => (window as unknown as { copied: string }).copied,
     );
+    expect(copied).toContain("$ansokningsagent");
+    expect(copied).toContain("Canva");
+    expect(copied).toContain("Skicka inte in ansökan");
     expect(copied).toContain(data.applications[0].advertisement!.text);
+    expect(new URL(popup.url()).search).toBe("");
     expect(copied).not.toContain("Hemliga privata anteckningar");
     await popup.close();
     await page.evaluate(() =>
@@ -97,7 +101,7 @@ for (const mobile of [false, true]) {
       .getByRole("textbox", { name: "Annonstext för CV", exact: true })
       .fill("");
     await expect(
-      dialog.getByRole("link", { name: "Kopiera och öppna CV-processen" }),
+      dialog.getByRole("link", { name: "Kopiera och öppna ansökningsagenten" }),
     ).toHaveCount(0);
     await expect(dialog.getByText(/Annonsen saknar sparad text/)).toBeVisible();
     await dialog
