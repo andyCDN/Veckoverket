@@ -1,4 +1,5 @@
 "use client";
+import { JobCardSummary } from "./job-card-summary";
 import { JobAgent } from "./job-agent";
 import { useCvProject } from "./use-cv-project";
 import { useEffect, useState } from "react";
@@ -421,6 +422,10 @@ export function JobWatch({
               ? "Sök senast " + j.deadline
               : "Sista ansökningsdag saknas"}
           </p>
+          <JobCardSummary text={j.text} summary={j.summary} />
+          {decisionForJob(decisions, watchJobUrls(j))?.kind === "later" && <p className="job-review-reason">Tidigare uppskjuten · dags att bedöma igen.</p>}
+          <details open={showShortlist ? undefined : detailsOpen} onToggle={event => { if (!showShortlist) setDetailsOpen(event.currentTarget.open); }}>
+            <summary>Visa matchning och fler krav</summary>
           <p className="job-review-reason">
             <strong>
               {showExcluded
@@ -436,9 +441,7 @@ export function JobWatch({
             </strong>{" "}
             {review.reason}
           </p>
-          {decisionForJob(decisions, watchJobUrls(j))?.kind === "later" && <p className="job-review-reason">Tidigare uppskjuten · dags att bedöma igen.</p>}
-          <details open={showShortlist ? undefined : detailsOpen} onToggle={event => { if (!showShortlist) setDetailsOpen(event.currentTarget.open); }}>
-            <summary>Visa krav och detaljer</summary>
+
             {j.sourceId && <p>{JOB_WATCH_SOURCES.find(source => source.id === j.sourceId)?.name}</p>}
           {review.preference && <p>{review.preference}</p>}
           {review.interest && <p>{review.interest}</p>}

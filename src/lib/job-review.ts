@@ -384,3 +384,59 @@ export function orderedJobReviews(
         a.job.role.localeCompare(b.job.role, "sv"),
     );
 }
+
+function compact(lines: string[], limit: number) {
+  const selected: string[] = [];
+  for (const line of lines) {
+    if (selected.includes(line)) continue;
+    if (selected.length && selected.join(" · ").length + line.length + 3 > limit) break;
+    selected.push(line);
+    if (selected.length === 2) break;
+  }
+  const value = selected.join(" · ").replace(/\. · /gu, ". ");
+  if (value.length <= limit) return value;
+  return value.slice(0, limit - 1).replace(/\s+\S*$/u, "") + "…";
+}
+
+/** Short excerpts from the ad only. Keep the matching score independent. */
+export function jobCardSummary(text: string, summary = "") {
+  const source = (text.trim() || summary.trim())
+    .replace(/[\t ]*[•▪●]\s*/gu, "\n")
+    .replace(/(?:^|\s)(Arbetsuppgifter|Dina arbetsuppgifter|Kvalifikationer|Din kompetens|Kravprofil|Meriterande|Din bakgrund|Din profil|Om dig|Ditt uppdrag|Krav)\s*:[ \t]*/gu, "\n$1\n");
+  const work: string[] = [], general: string[] = [], qualifications: string[] = [], extras: string[] = [];
+  let section = "intro";
+  for (const raw of sentences(source)) {
+    const line = raw.replace(/^[-–*]\s*/u, "").trim();
+    if (/^(?:(?:dina |huvudsakliga |exempel på )?arbetsuppgifter|ditt uppdrag|om (?:tjänsten|rollen|uppdraget)(?: som .{1,60})?|uppdraget|din roll|ansvarsområden|vad du kommer att göra)[:.]?$/iu.test(line)) {
+      section = "work";
+      continue;
+    }
+    if (/^(?:kvalifikationer|krav(?:profil)?|din (?:kompetens|profil|bakgrund)|om dig|vem är du\??|vi söker dig som|dina (?:erfarenheter|kvalifikationer)|utbildning och erfarenhet)[:.]?$/iu.test(line)) {
+      section = "qualifications";
+      continue;
+    }
+    if (sectionEnd.test(line) || /^(?:vi erbjuder|kontakt|så ansöker du|om företaget|anställningen|personliga egenskaper|meriterande|det är meriterande|vi ser gärna)/iu.test(line)) {
+      section = merit.test(line) ? "merit" : "other";
+      continue;
+    }
+    if (section === "merit" && !line.endsWith(":") && requirementContent.test(line)) extras.push(line);
+    if (section === "merit" || line.length < 12 || /[:?]$/u.test(line) || merit.test(line)) continue;
+    if (/^(?:du har |du behöver |vi söker dig som har |vi ser att du har )/iu.test(line) || explicitRequired.test(line) || section === "qualifications") {
+      if (/(?:utbildning|examen|erfarenhet|kunskap|kompetens|förmåga|behörighet|legitimation|körkort|år[s ]|arbetat|svenska|engelska)/iu.test(line) &&
+        !/(?:\binte\b|\binget\b|\bej\b|inget krav)/iu.test(line)) qualifications.push(line);
+      continue;
+    }
+    if (section === "other" || /^(?:vi söker|vill du|vi är|välkommen|tjänsten är|anställningen|läs mer|ansök|du är )/iu.test(line)) continue;
+    if (/(?:du kommer att|kommer du att|du (?:ansvarar|leder|driver|arbetar|samordnar|utvecklar|tar fram|analyserar|stöttar|skriver|planerar|utreder)|i (?:rollen|uppdraget|arbetet) ingår|dina arbetsuppgifter|ansvar för)/iu.test(line)) work.push(line);
+    else if (section === "work") general.push(line);
+  }
+  const items = advertisementRequirements(source);
+  const required = items.filter(item => item.kind === "required" && !extras.includes(item.text) && !/\b(?:inte|ej|inget)\b/iu.test(item.text)).map(item => item.text);
+  const preferred = items.filter(item => item.kind === "preferred").map(item => item.text);
+  const fallback = summary.trim().length <= 180 && !/(?:krav|erfarenhet|meriterande|utbildning|vi söker|vill du|\?)/iu.test(summary) ? tidy(summary) : "";
+  return {
+    duties: compact([...work, ...general], 240) || fallback,
+    qualifications: compact([...required, ...qualifications], 210),
+    merit: compact([...preferred, ...extras].slice(0, 1), 120),
+  };
+}

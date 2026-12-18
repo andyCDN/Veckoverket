@@ -1,4 +1,5 @@
 "use client";
+import { JobCardSummary } from "./job-card-summary";
 import { applicationDeadlineActive } from "@/lib/application-deadlines";
 import { orderedCategories, categoryLabel } from "@/lib/presentation";
 import { useEffect, useLayoutEffect, useState } from "react";
@@ -447,6 +448,9 @@ export function CareerView({
                 <p>Passets valda jobb är hanterade.</p>
               ))}
           </section>
+        )}
+        {a.status === "draft" && a.advertisement?.text && (
+          <JobCardSummary text={a.advertisement.text} />
         )}
         {(a.status === "draft" || a.status === "sent") && (
           <ApplicationWork
