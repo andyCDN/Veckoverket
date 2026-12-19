@@ -8,8 +8,10 @@
   opacity: 1;
 }
 .leaving {
-  opacity: 0;
   pointer-events: none;
+  will-change: opacity;
+}
+.leaving[data-reveal="running"] {
   animation: startup-reveal 1500ms ease-in-out both;
 }
 @keyframes startup-reveal {
@@ -252,7 +254,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .leaving {
+  .leaving,
+  .leaving[data-reveal="running"] {
+    opacity: 0;
     animation: none;
   }
   .indicator span {

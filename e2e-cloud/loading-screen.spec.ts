@@ -77,6 +77,9 @@ test("RISO-laddning visas under hämtning, fungerar på små skärmar och lämna
 test("splashscreenen tonar över den färdiga planen och lämnar inga klickblockerande lager", async ({
   page,
 }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "standalone", { get: () => true }),
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const f = await mock(page);
@@ -150,6 +153,8 @@ test("splashscreenen tonar över den färdiga planen och lämnar inga klickblock
       samples.some((sample) => sample.opacity > 0 && sample.opacity < 1),
       JSON.stringify(samples),
     ).toBe(true);
+    expect(samples[0].opacity).toBe(1);
+    expect(samples.some(sample => sample.opacity < 0.25)).toBe(true);
     expect(samples.at(-1)!.elapsed).toBeGreaterThanOrEqual(1000);
     expect(
       samples.every(

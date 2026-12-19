@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { startFade } from "../lib/startup-fade";
 import styles from "./loading-screen.module.css";
 
 export function StartupTransition({
@@ -15,25 +16,23 @@ export function StartupTransition({
   recovery?: ReactNode;
   children?: ReactNode;
 }) {
+  const overlay = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(loading);
   useEffect(() => {
     if (loading) {
       setVisible(true);
       return;
     }
-    // Also remove the overlay when transitions are disabled or the browser
-    // does not deliver animationend (for example in a background tab).
-    const reduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    const timeout = setTimeout(() => setVisible(false), reduced ? 0 : 1600);
-    return () => clearTimeout(timeout);
-  }, [loading]);
+    const layer = overlay.current;
+    if (!layer) return;
+    return startFade(layer, () => setVisible(false));
+  }, [loading, visible]);
   return (
     <>
       {children}
       {(loading || visible) && (
         <div
+          ref={overlay}
           className={`${styles.overlay} ${!loading ? styles.leaving : ""}`}
           data-startup-state={loading ? "loading" : "leaving"}
           aria-hidden={!loading || undefined}
