@@ -42,6 +42,11 @@ jobs:
       - name: Publish feed and source status
         if: ${{ !cancelled() && steps.scan.outcome != 'skipped' }}
         run: |
+          # Keep collecting data, but do not publish during the holiday pause.
+          if [[ "$(TZ=Europe/Stockholm date +%F)" < "2027-01-07" ]]; then
+            echo "Publication paused until 2027-01-07; scan completed without publishing."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/jobbspaning.json
