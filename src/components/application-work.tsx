@@ -1,8 +1,8 @@
 "use client";
 import { useCvProject } from "./use-cv-project";
 import { FinalCvReview } from "./final-cv-review";
-import { useEffect, useRef, useState } from "react";
-import type { JobApplication } from "@/lib/types";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import type { JobApplication, JobCvProfile } from "@/lib/types";
 import { applicationStage } from "@/lib/application-flow";
 import { documentUrl } from "@/lib/application-materials";
 import { CV_AGENT_URL, cvAgentPrompt } from "@/lib/cv-agent";
@@ -11,6 +11,7 @@ import { today } from "@/lib/date";
 
 export function ApplicationWork({
   application,
+  cvProfile,
   onUpdate,
   onSent,
   onMaterials,
@@ -19,6 +20,7 @@ export function ApplicationWork({
   nextStep,
 }: {
   application: JobApplication;
+  cvProfile?: JobCvProfile;
   onUpdate: (
     action: "cv-ready" | "application-opened",
     cvUrl?: string,
@@ -68,9 +70,17 @@ export function ApplicationWork({
   );
   const [message, setMessage] = useState(""),
     [error, setError] = useState("");
+  const [reviewedScope, setReviewedScope] = useState<string | null>(null);
+  const [showSkipReview, setShowSkipReview] = useState(false);
+  const reviewScope = JSON.stringify([application.id, application.advertisement?.text ?? "", cvProfile?.updatedAt ?? ""]);
+  const reviewReady = reviewedScope === reviewScope;
+  const onReviewReady = useCallback((ready: boolean) => {
+    setReviewedScope((previous) => ready ? reviewScope : previous === reviewScope ? null : previous);
+  }, [reviewScope]);
   useEffect(() => {
     setMessage("");
     setError("");
+    setShowSkipReview(false);
   }, [stage]);
   const { home, direct } = useCvProject(application.advertisement?.url);
   const prompt = cvAgentPrompt(
@@ -98,6 +108,27 @@ export function ApplicationWork({
   const opened = stage === "send";
   const canWrite = Boolean(direct || application.advertisement?.text.trim() || application.advertisement?.url);
   const writeFirst = !opened && stage !== "apply" && canWrite;
+  const jobUrls = applicationAdvertisementUrls(application);
+  const openApplication = (event: MouseEvent<HTMLAnchorElement>, skipReview = false) => {
+    external.current = event.currentTarget;
+    if (!reviewReady && !skipReview) {
+      event.preventDefault();
+      setShowSkipReview(true);
+      const review = root.current?.querySelector<HTMLDetailsElement>("[data-ats-final-review]");
+      if (review) {
+        review.open = true;
+        review.querySelector("summary")?.focus({ preventScroll: true });
+        review.scrollIntoView({ block: "start", behavior: "smooth" });
+      }
+      return;
+    }
+    if (opened) return;
+    const issue = onUpdate("application-opened");
+    if (issue) {
+      event.preventDefault();
+      setError(issue);
+    }
+  };
   return (
     <section ref={root} className="application-work stack" aria-label="Ansökans arbetsläge">
       <div className="application-work-focus stack">
@@ -146,20 +177,15 @@ export function ApplicationWork({
               {applicationUrl && (
                 <a className={stage === "apply" ? "button primary" : "button secondary"}
                   href={applicationUrl} target="_blank" rel="noopener noreferrer"
-                  onClick={(event) => {
-                    external.current = event.currentTarget;
-                    if (opened) return;
-                    const issue = onUpdate("application-opened");
-                    if (issue) {
-                      event.preventDefault();
-                      setError(issue);
-                    }
-                  }}>
+                  onClick={(event) => openApplication(event)}>
                   {opened ? "Tillbaka till arbetsgivaren ↗" : "Öppna ansökningssidan ↗"}
                 </a>
               )}
               {!opened && <button className="text-button" onClick={onSent}>Markera skickad</button>}
             </div>
+            {showSkipReview && !reviewReady && applicationUrl && (
+              <p className="help" role="status">Slutkontrollen är inte fullständig. Granska PDF-filen nedan eller, om du behöver se arbetsgivarens formulär, <a href={applicationUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => openApplication(event, true)}>öppna ansökningssidan utan fullständig kontroll ↗</a>.</p>
+            )}
             {writeFirst && direct && <p className="help">Annonslänken följer med. Tryck på Skicka i ChatGPT för att börja.</p>}
             {!applicationUrl && application.advertisement?.text.trim() && (
               <button className="text-button" onClick={onMaterials}>Lägg till ansökningslänk</button>
@@ -169,7 +195,7 @@ export function ApplicationWork({
         {message && <p role="status">{message}</p>}
         {error && <p role="alert">{error}</p>}
       </div>
-      {!waiting && <FinalCvReview key={application.id} advertisement={application.advertisement?.text ?? ""} />}
+      {!waiting && <FinalCvReview key={reviewScope} advertisement={application.advertisement?.text ?? ""} profile={cvProfile} jobKeys={jobUrls.length ? jobUrls : [`application:${application.id}`]} onReviewReady={onReviewReady} startOpen={stage === "apply"} />}
       <details>
         <summary>Annons och dokument</summary>
         <div className="stack">

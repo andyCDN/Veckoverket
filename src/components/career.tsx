@@ -520,6 +520,7 @@ export function CareerView({
         {(a.status === "draft" || a.status === "sent") && (
           <ApplicationWork
             application={a}
+            cvProfile={data.jobSearch?.cvProfile}
             nextStep={step}
             onSent={() => confirmSent(a)}
             onMaterials={() => setMaterialsId(a.id)}

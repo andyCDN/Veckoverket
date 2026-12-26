@@ -89,6 +89,46 @@ export function atsKeywordReview(requirements: AdRequirement[], cv: string) {
   };
 }
 
+type KeywordReview = ReturnType<typeof atsKeywordReview>;
+
+function coverage(review: KeywordReview) {
+  const parts = (["required", "preferred"] as const).map((kind) => {
+    const hits = review.hits.filter((hit) => hit.kind === kind);
+    return {
+      kind,
+      total: hits.length,
+      exact: hits.filter((hit) => hit.status === "exact").length,
+      related: hits.filter((hit) => hit.status === "related").length,
+    };
+  });
+  return {
+    ...review,
+    percent: review.hits.length ? Math.round((100 * review.exact) / review.hits.length) : null,
+    parts,
+  };
+}
+
+/** Use the same ad-derived keyword set in both versions; no comparison without text. */
+export function atsCoverageComparison(requirements: AdRequirement[], baseline: string | null, final: string | null) {
+  const candidates = atsKeywordReview(requirements, "");
+  const before = baseline?.trim() && candidates.hits.length ? coverage(atsKeywordReview(requirements, baseline)) : null;
+  const after = final?.trim() && candidates.hits.length ? coverage(atsKeywordReview(requirements, final)) : null;
+  const gained: KeywordHit[] = [], lost: KeywordHit[] = [], newWithoutTextSupport: KeywordHit[] = [];
+  if (before && after) {
+    const prior = new Map(before.hits.map((hit) => [hit.term, hit]));
+    for (const hit of after.hits) {
+      const previous = prior.get(hit.term);
+      if (!previous) continue;
+      if (hit.status === "exact" && previous.status !== "exact") {
+        gained.push(hit);
+        if (previous.status === "unseen") newWithoutTextSupport.push(hit);
+      }
+      if (hit.status !== "exact" && previous.status === "exact") lost.push(hit);
+    }
+  }
+  return { total: candidates.hits.length, truncated: candidates.truncated, before, after, gained, lost, newWithoutTextSupport };
+}
+
 export function atsPdfSignals(text: string, emptyPages: number) {
   const plain = text.replace(/^\[Sida \d+\]\s*$/gmu, "").trim();
   return {
@@ -98,4 +138,15 @@ export function atsPdfSignals(text: string, emptyPages: number) {
     years: /\b(?:19|20)\d{2}\b/u.test(plain),
     headings: /(?:^|\n)\s*(?:arbetslivserfarenhet|erfarenhet|yrkeserfarenhet|utbildning|kompetenser|experience|education|skills)\s*:?\s*(?:\n|$)/iu.test(plain),
   };
+}
+
+/** Completion records a reviewed file, not eligibility or ranking. */
+export function atsReviewComplete(
+  signals: ReturnType<typeof atsPdfSignals> | null,
+  comparison: ReturnType<typeof atsCoverageComparison>,
+  inspectedReadingOrder: boolean,
+  inspectedMerits: boolean,
+) {
+  return Boolean(signals?.readable && signals.emptyPages === 0 && signals.contact && signals.years && signals.headings &&
+    comparison.before && comparison.after && inspectedReadingOrder && inspectedMerits);
 }

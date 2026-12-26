@@ -284,10 +284,13 @@ for (const width of [1440, 390]) {
           f.documents.get(userA)!.data.applications![0].preparation?.cvReadyAt,
       )
       .toBeTruthy();
-    const applicationPopup = page.waitForEvent("popup");
     await work
       .getByRole("link", { name: "Öppna ansökningssidan ↗", exact: true })
       .click();
+    await expect(work.locator("[data-ats-final-review]")).toHaveAttribute("open", "");
+    expect(f.documents.get(userA)!.data.applications![0].preparation?.applicationOpenedAt).toBeFalsy();
+    const applicationPopup = page.waitForEvent("popup");
+    await work.getByRole("link", { name: "öppna ansökningssidan utan fullständig kontroll ↗", exact: true }).click();
     const portal = await applicationPopup;
     await expect(portal).toHaveURL("https://example.org/ansok-utredare");
     await portal.close();
@@ -657,4 +660,65 @@ test("en annan rekrytering med samma titel kan sparas separat efter granskning",
   expect(f.documents.get(userA)!.data.applications![0]).toEqual(
     data.applications![0],
   );
+});
+
+
+/** Small synthetic text PDF: no real personal CV data in tests. */
+function atsTestPdf() {
+  const commands = ["BT /F1 14 Tf 50 780 Td (Experience) Tj", "0 -20 Td (2020-2024) Tj",
+    "0 -20 Td (test@example.org) Tj", "0 -20 Td (Projektledning och policyanalys.) Tj ET"].join("\n");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    "<< /Length " + Buffer.byteLength(commands) + " >>\nstream\n" + commands + "\nendstream",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  objects.forEach((value, i) => {
+    offsets.push(Buffer.byteLength(pdf));
+    pdf += `${i + 1} 0 obj\n${value}\nendobj\n`;
+  });
+  const xref = Buffer.byteLength(pdf);
+  pdf += `xref\n0 ${offsets.length}\n0000000000 65535 f \n`;
+  pdf += offsets.slice(1).map((offset) => String(offset).padStart(10, "0") + " 00000 n \n").join("");
+  pdf += `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf);
+}
+
+test("ATS-slutkontroll mäter före och efter den lokala PDF-filen utan att spara texten", async ({ page }) => {
+  const data = applicationFlowFixture();
+  const application = data.applications![0];
+  application.preparation = { cvReadyAt: "2026-11-23T09:00:00Z" };
+  application.advertisement = {
+    url: "https://example.org/jobs/utredare",
+    text: "Kvalifikationer\nErfarenhet av projektledning.\nMeriterande\nErfarenhet av policyanalys.",
+  };
+  data.jobSearch = { ...data.jobSearch, cvProfile: {
+    text: "Experience\n2020-2024\nProjektarbete och policyarbete.\ntest@example.org",
+    updatedAt: "2026-11-23T08:00:00Z", checks: [],
+  } };
+  const f = await setup(page, data);
+  const detail = await openJob(page);
+  const work = detail.getByRole("region", { name: "Ansökans arbetsläge", exact: true });
+  const review = work.locator("[data-ats-final-review]");
+  await expect(review).toHaveAttribute("open", "");
+  await expect(review).toContainText("Före · sparat CV-underlag · 0 %");
+  await expect(review).toContainText("Efter · exporterad PDF · Ej mätt");
+  await review.getByLabel("Exporterad CV-fil", { exact: true }).setInputFiles({
+    name: "syntetiskt-cv.pdf", mimeType: "application/pdf", buffer: atsTestPdf(),
+  });
+  await expect(review).toContainText("Efter · exporterad PDF · 100 %", { timeout: 20000 });
+  await expect(review).toContainText("1 av 1 sidor med läsbar text");
+  await expect(review).toContainText("2 nya ordagranna träffar");
+  await expect(review.locator(":scope > summary")).toContainText("Granska resultat");
+  await review.getByRole("checkbox", { name: "Jag har kontrollerat läsordning och att uppgifterna kommit med." }).check();
+  await review.getByRole("checkbox", { name: "Jag har granskat ska-krav, nya formuleringar och eventuella luckor mot faktiska meriter. Inga obestyrkta kvalifikationer har lagts till." }).check();
+  await expect(review.locator(":scope > summary")).toContainText("Granskad");
+  expect(f.writes).toHaveLength(0);
+  await review.getByRole("button", { name: "Rensa PDF-kontroll", exact: true }).click();
+  await expect(review.locator(":scope > summary")).toContainText("Väntar på PDF");
+  expect(f.writes).toHaveLength(0);
+  expect(f.errors).toEqual([]);
 });
