@@ -712,6 +712,13 @@ test("ATS-slutkontroll mäter före och efter den lokala PDF-filen utan att spar
   await expect(review).toContainText("Efter · exporterad PDF · 100 %", { timeout: 20000 });
   await expect(review).toContainText("1 av 1 sidor med läsbar text");
   await expect(review).toContainText("2 nya ordagranna träffar");
+  await expect(review).toContainText("Viktad ordtäckning 100 %");
+  await expect(review).toContainText("1 av 1 prioriterade annonsord syns i övre tredjedelen");
+  await expect(review).toContainText("0 misstänkta tecken");
+  await review.getByText("Kontrollera läsordningen", { exact: true }).click();
+  await review.getByLabel("Godkänd CV-text (valfritt, om du vill jämföra exakt utkast)").fill("Experience\n2020-2024\ntest@example.org\nProjektledning och policyanalys.");
+  await expect(review).toContainText("Samma normaliserade ord i samma ordning som godkänd text.");
+
   await expect(review.locator(":scope > summary")).toContainText("Granska resultat");
   await review.getByRole("checkbox", { name: "Jag har kontrollerat läsordning och att uppgifterna kommit med." }).check();
   await review.getByRole("checkbox", { name: "Jag har granskat ska-krav, nya formuleringar och eventuella luckor mot faktiska meriter. Inga obestyrkta kvalifikationer har lagts till." }).check();

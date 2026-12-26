@@ -1,5 +1,6 @@
 import { CV_TEXT_LIMIT } from "./job-cv-match";
 import { appPath } from "./app-path";
+import { inspectPdfPage, type PdfInspection, type PositionedRun } from "./ats-pdf-review";
 
 export const CV_FILE_COUNT_LIMIT = 10;
 export const CV_FILE_SIZE_LIMIT = 20 * 1024 * 1024;
@@ -37,6 +38,7 @@ export type CvImportedDocument = {
   pages: number;
   hiddenPages: number;
   emptyPages: number;
+  pdfInspection?: PdfInspection;
 };
 type ImportedSlide = { number: number; text: string; hidden: boolean };
 const clean = (text: string) =>
@@ -494,9 +496,13 @@ async function readPdf(
         "PDF_PAGE_LIMIT",
       );
     const pages: ImportedSlide[] = [];
+    const pdfInspection: PdfInspection = { topText: null, positionedRuns: 0, totalRuns: 0, outsidePageRuns: 0, upwardJumps: 0 };
     let length = 0;
     for (let number = 1; number <= document.numPages; number++) {
       const page = await document.getPage(number);
+      const viewport = page.getViewport({ scale: 1 });
+      const runs: PositionedRun[] = [];
+      let totalRuns = 0;
       const reader = page.streamTextContent().getReader();
       const parts: string[] = [];
       let textLimitExceeded = false;
@@ -507,12 +513,22 @@ async function readPdf(
           for (const item of value.items as {
             str?: string;
             hasEOL?: boolean;
+            transform?: number[];
           }[]) {
             if (typeof item.str !== "string") continue;
             const text = item.str + (item.hasEOL ? "\n" : "");
             length += text.length;
             if (length > CV_TEXT_LIMIT) textLimitExceeded = true;
-            else parts.push(text);
+            else {
+              parts.push(text);
+              if (item.str.trim()) {
+                totalRuns++;
+                if (item.transform?.length === 6) {
+                  const [x, y] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+                  runs.push({ text: item.str, x, y });
+                }
+              }
+            }
           }
         }
       } finally {
@@ -526,9 +542,15 @@ async function readPdf(
           "PDF-filen innehåller mer än 60 000 tecken. Dela upp underlaget eller välj färre sidor.",
           "PDF_TEXT_LIMIT",
         );
+      const inspection = inspectPdfPage(runs, viewport.width, viewport.height, totalRuns);
+      if (number === 1) pdfInspection.topText = inspection.topText;
+      pdfInspection.positionedRuns += inspection.positionedRuns;
+      pdfInspection.totalRuns += inspection.totalRuns;
+      pdfInspection.outsidePageRuns += inspection.outsidePageRuns;
+      pdfInspection.upwardJumps += inspection.upwardJumps;
       pages.push({ number, text: clean(parts.join("")), hidden: false });
     }
-    return documentText(name, "pdf", pages);
+    return { ...documentText(name, "pdf", pages), pdfInspection };
   } catch (error) {
     if (error instanceof CvFileImportError) throw error;
     const type = error instanceof Error ? error.name : "";

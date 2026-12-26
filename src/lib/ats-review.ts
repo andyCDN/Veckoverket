@@ -1,8 +1,37 @@
 import type { AdRequirement } from "./job-review";
 
+export const priorityLabels = {
+  formal: "Formellt krav",
+  core: "Central kompetens",
+  preferred: "Meriterande",
+  personal: "Personlig egenskap",
+  generic: "Allmän formulering",
+} as const;
+export type RequirementPriority = keyof typeof priorityLabels;
+const weights: Record<RequirementPriority, number> = { formal: 5, core: 3, preferred: 2, personal: 1, generic: 0 };
+const formal = /(?:examen|examensbevis|(?:avslutad|avlagd|akademisk|eftergymnasial)\s+(?:högskole)?utbildning|högskoleutbildning|universitetsutbildning|legitimation|behörighet|körkort|medborgarskap|certifiering|säkerhetsklass|security clearance|degree|licen[cs]e|(?:minst|minimum|at least)\s+(?:\d+|ett|en|två|tre|fyra|fem|sex|sju|åtta|nio|tio|one|two|three|four|five)\s*(?:års?|years?))/iu;
+const trait = /(?:självgående|noggrann|flexibel|prestigelös|initiativrik|social|nyfiken|strukturerad|kommunikativ|engagerad|lösningsorienterad|samarbetsförmåga)/iu;
+const skillContext = /(?:erfarenhet|utbildning|kunskap|kompetens|ansvar|ledning|analys|metod|system|utveckling|förvaltning|språk|förhandling)/iu;
+const filler = /(?:brinn(?:er|ande) för|gillar utmaningar|vill göra skillnad|högt i tak|många bollar i luften|positiv inställning)/iu;
+
+export function requirementPriority(requirement: AdRequirement): RequirementPriority {
+  if (requirement.kind === "required" && formal.test(requirement.text)) return "formal";
+  if (!skillContext.test(requirement.text)) {
+    if (filler.test(requirement.text)) return "generic";
+    if (trait.test(requirement.text)) return "personal";
+  }
+  return requirement.kind === "required" ? "core" : "preferred";
+}
+
+export function prioritizeRequirements<T extends AdRequirement>(requirements: T[]): T[] {
+  return [...requirements].sort((a, b) => weights[requirementPriority(b)] - weights[requirementPriority(a)]);
+}
+
 export type KeywordHit = {
   term: string;
   kind: AdRequirement["kind"];
+  priority: RequirementPriority;
+  weight: number;
   status: "exact" | "related" | "unseen";
   evidence?: string;
   alternative?: string;
@@ -10,12 +39,12 @@ export type KeywordHit = {
 
 // Related expressions are prompts to review evidence, never equivalent qualifications.
 const concepts = [
-  ["kvalificerat beslutsstöd", "beslutsstöd", "beslutsunderlag", "ärendeberedning", "politisk beredning"],
-  ["policyanalys", "policyarbete", "policyutveckling", "politiskt analysarbete"],
+  ["kvalificerat beslutsstöd", "beslutsstöd", "beslutsunderlag", "ärendeberedning", "politisk beredning", "beredningsarbete"],
+  ["policyanalys", "policyarbete", "policyutveckling", "politiskt analysarbete", "remissarbete"],
   ["intressenthantering", "stakeholder management", "intressentdialog", "intressentsamverkan"],
-  ["public affairs", "påverkansarbete", "intressepolitik", "samhällspåverkan"],
+  ["public affairs", "påverkansarbete", "intressepolitik", "samhällspåverkan", "intressebevakning"],
   ["strategisk kommunikation", "kommunikationsstrategi", "kommunikationsarbete", "opinionsbildning"],
-  ["verksamhetsutveckling", "förbättringsarbete", "utvecklingsarbete", "processutveckling"],
+  ["verksamhetsutveckling", "förbättringsarbete", "utvecklingsarbete", "processutveckling", "förändringsarbete"],
   ["samverkan", "samordning", "tvärfunktionell samverkan", "samordnat", "samverkat"],
   ["projektledning", "projektledare", "projektarbete", "projektlett"],
   ["omvärldsanalys", "omvärldsbevakning", "omvärldsarbete"],
@@ -49,39 +78,44 @@ function fragments(cv: string) {
 
 export function atsKeywordReview(requirements: AdRequirement[], cv: string) {
   const sources = fragments(cv);
-  const candidates = new Map<string, { term: string; kind: AdRequirement["kind"]; alternatives: string[] }>();
-  const add = (term: string, kind: AdRequirement["kind"], alternatives: string[] = []) => {
-    if (!candidates.has(term)) candidates.set(term, { term, kind, alternatives });
+  const candidates = new Map<string, { term: string; kind: AdRequirement["kind"]; alternatives: string[]; priority: RequirementPriority }>();
+  const add = (term: string, kind: AdRequirement["kind"], priority: RequirementPriority, alternatives: string[] = []) => {
+    if (!candidates.has(term)) candidates.set(term, { term, kind, priority, alternatives });
   };
   // Mandatory requirements take priority; prefer multiword concepts before individual tokens.
-  const sorted = [...requirements].sort((a, b) => Number(a.kind === "preferred") - Number(b.kind === "preferred"));
+  const sorted = prioritizeRequirements(requirements);
   for (const requirement of sorted) {
     const text = normalized(requirement.text);
+    const priority = requirementPriority(requirement);
     let remaining = text;
     for (const group of concepts) {
       const match = [...group].sort((a, b) => b.length - a.length).find((term) => contains(text, term));
       if (!match) continue;
-      add(match, requirement.kind, group.filter((term) => term !== match));
+      add(match, requirement.kind, priority, group.filter((term) => term !== match));
       for (const term of group) {
         remaining = (" " + remaining + " ").replaceAll(" " + term + " ", " ").trim();
       }
     }
     for (const word of remaining.split(" ")) {
       if ((word.length >= 5 || short.has(word)) && /^\p{L}+$/u.test(word) && !stop.has(word))
-        add(word, requirement.kind);
+        add(word, requirement.kind, priority);
     }
   }
-  const hits: KeywordHit[] = [...candidates.values()].slice(0, 30).map<KeywordHit>(({ term, kind, alternatives }) => {
+  const hits: KeywordHit[] = [...candidates.values()].slice(0, 30).map<KeywordHit>(({ term, kind, alternatives, priority }) => {
+    const weight = weights[priority];
     const exact = sources.find((s) => contains(s.normalized, term));
-    if (exact) return { term, kind, status: "exact", evidence: exact.text.slice(0, 600) };
+    if (exact) return { term, kind, priority, weight, status: "exact", evidence: exact.text.slice(0, 600) };
     for (const alternative of alternatives) {
       const related = sources.find((s) => contains(s.normalized, alternative));
-      if (related) return { term, kind, status: "related", alternative, evidence: related.text.slice(0, 600) };
+      if (related) return { term, kind, priority, weight, status: "related", alternative, evidence: related.text.slice(0, 600) };
     }
-    return { term, kind, status: "unseen" };
+    return { term, kind, priority, weight, status: "unseen" };
   });
+  const totalWeight = hits.reduce((sum, hit) => sum + hit.weight, 0);
+  const exactWeight = hits.reduce((sum, hit) => sum + (hit.status === "exact" ? hit.weight : 0), 0);
   return {
     hits,
+    weighted: { totalWeight, exactWeight, percent: totalWeight ? Math.round(100 * exactWeight / totalWeight) : null },
     exact: hits.filter((h) => h.status === "exact").length,
     related: hits.filter((h) => h.status === "related").length,
     unseen: hits.filter((h) => h.status === "unseen").length,

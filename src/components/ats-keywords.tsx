@@ -1,4 +1,4 @@
-import type { atsKeywordReview } from "@/lib/ats-review";
+import { priorityLabels, type atsKeywordReview } from "@/lib/ats-review";
 
 export function AtsKeywords({ result }: { result: ReturnType<typeof atsKeywordReview> }) {
   if (!result.hits.length)
@@ -12,16 +12,17 @@ export function AtsKeywords({ result }: { result: ReturnType<typeof atsKeywordRe
     <div className="stack">
       <p><strong>{result.exact} av {result.hits.length} sökord återfinns ordagrant</strong>
         {" · "}{result.related} närliggande · {result.unseen} ej hittade</p>
+      {result.weighted.percent !== null && <p className="help">Viktad ordtäckning: {result.weighted.percent} % (formella krav och centrala kompetenser väger tyngre).</p>}
       <p className="help">Ordträffar är inte bevis på att hela kravet uppfylls. Närliggande uttryck behöver bedömas i sitt sammanhang. Använd bara annonsens ord där de stämmer med din faktiska erfarenhet.</p>
       {result.related > 0 && <p><strong>Möjliga förtydliganden:</strong> {result.hits.filter((hit) => hit.status === "related").slice(0, 4).map((hit) => hit.term).join(", ")}.</p>}
       <details>
       <summary>Visa nyckelord och textutdrag</summary>
-      {(["required", "preferred"] as const).map((kind) => {
-        const hits = result.hits.filter((hit) => hit.kind === kind);
+      {(Object.keys(priorityLabels) as (keyof typeof priorityLabels)[]).map((priority) => {
+        const hits = result.hits.filter((hit) => hit.priority === priority);
         if (!hits.length) return null;
         return (
-          <div key={kind}>
-            <h4>{kind === "required" ? "Ord i angivna krav" : "Ord i meriterande krav"}</h4>
+          <div key={priority}>
+            <h4>{priorityLabels[priority]}</h4>
             <ul className="job-requirement-list">
               {[...hits].sort((a, b) => ["unseen", "related", "exact"].indexOf(a.status) - ["unseen", "related", "exact"].indexOf(b.status)).map((hit) => (
                 <li key={hit.term} className="job-requirement">
