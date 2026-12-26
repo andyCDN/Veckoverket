@@ -1,3 +1,5 @@
+import { ATS_AGENT_INSTRUCTION } from "./ats-agent";
+
 export const projectKey = "veckoverket.cv-project.v1";
 
 export function projectHome(id: string) {
@@ -26,9 +28,10 @@ export function projectTransfer(id: string, source?: string) {
     ad.search = params.toString();
     if ((ad.pathname === "/" && !ad.search) || ad.href.length > 700) return "";
     const target = new URL(home);
-    target.searchParams.set("q", "Ny ansökan från Veckoverket. Följ projektets instruktioner och läs källregistret. Förbered CV, eventuella urvalssvar och brev bara om det efterfrågas. Visa utkast före sparande. Skicka inte in något. Läs annonsen här: " + ad.href);
+    target.searchParams.set("q", "Ny ansökan från Veckoverket. Följ projektets instruktioner och läs källregistret. Förbered CV, eventuella urvalssvar och brev bara om det efterfrågas. Visa utkast före sparande. Skicka inte in något. " + ATS_AGENT_INSTRUCTION + " Läs annonsen här: " + ad.href);
     return target.href;
   } catch {
     return "";
   }
 }
+

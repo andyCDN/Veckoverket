@@ -1,5 +1,6 @@
 "use client";
 import { useCvProject } from "./use-cv-project";
+import { FinalCvReview } from "./final-cv-review";
 import { useEffect, useRef, useState } from "react";
 import type { JobApplication } from "@/lib/types";
 import { applicationStage } from "@/lib/application-flow";
@@ -168,6 +169,7 @@ export function ApplicationWork({
         {message && <p role="status">{message}</p>}
         {error && <p role="alert">{error}</p>}
       </div>
+      {!waiting && <FinalCvReview key={application.id} advertisement={application.advertisement?.text ?? ""} />}
       <details>
         <summary>Annons och dokument</summary>
         <div className="stack">
@@ -237,3 +239,4 @@ export function ApplicationWork({
     </section>
   );
 }
+

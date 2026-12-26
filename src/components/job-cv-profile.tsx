@@ -146,8 +146,7 @@ export function JobCvProfileEditor({
       >
         <p>
           Klistra in ditt CV eller läs in en eller flera PDF- eller
-          PowerPoint-filer. Relevanta utdrag föreslås vid annonsens krav. Du
-          bekräftar vilka utdrag som faktiskt styrker kraven.
+          PowerPoint-filer. Använd underlaget som en kompetensbank: lägg gärna till konkreta exempel, resultat och källor under respektive roll. Nyckelord och närliggande uttryck matchas automatiskt mot annonserna. Du bekräftar vilka utdrag som faktiskt styrker kraven.
         </p>
         <p className="help">
           Underlaget sparas i din privata arbetsyta tillsammans med
@@ -255,3 +254,4 @@ export function JobCvProfileEditor({
     </Modal>
   );
 }
+

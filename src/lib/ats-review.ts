@@ -1,0 +1,101 @@
+import type { AdRequirement } from "./job-review";
+
+export type KeywordHit = {
+  term: string;
+  kind: AdRequirement["kind"];
+  status: "exact" | "related" | "unseen";
+  evidence?: string;
+  alternative?: string;
+};
+
+// Related expressions are prompts to review evidence, never equivalent qualifications.
+const concepts = [
+  ["kvalificerat beslutsstöd", "beslutsstöd", "beslutsunderlag", "ärendeberedning", "politisk beredning"],
+  ["policyanalys", "policyarbete", "policyutveckling", "politiskt analysarbete"],
+  ["intressenthantering", "stakeholder management", "intressentdialog", "intressentsamverkan"],
+  ["public affairs", "påverkansarbete", "intressepolitik", "samhällspåverkan"],
+  ["strategisk kommunikation", "kommunikationsstrategi", "kommunikationsarbete", "opinionsbildning"],
+  ["verksamhetsutveckling", "förbättringsarbete", "utvecklingsarbete", "processutveckling"],
+  ["samverkan", "samordning", "tvärfunktionell samverkan", "samordnat", "samverkat"],
+  ["projektledning", "projektledare", "projektarbete", "projektlett"],
+  ["omvärldsanalys", "omvärldsbevakning", "omvärldsarbete"],
+  ["regelverksanalys", "regelverk", "regelfrågor", "regelutveckling"],
+  ["ekonomisk styrning", "budgetarbete", "budgetberedning", "budgetförhandlingar"],
+  ["offentlig förvaltning", "offentlig sektor", "kommunal förvaltning", "statlig förvaltning"],
+  ["portföljstyrning", "portföljsamordning", "portföljförvaltning"],
+  ["utredningsarbete", "utredningar", "utredning", "analysarbete"],
+  ["civilsamhälle", "civilsamhället", "ideell sektor", "ideell organisation", "idéburen sektor"],
+  ["digitalisering", "digital utveckling", "digitaliseringsarbete", "digitaliseringsstrategi"],
+];
+
+const stop = new Set(
+  "att och eller inom samt som med har ska skall du vi dig ditt dina din för från till ett en den det de av är vara var varit mycket god goda hög relevant relevanta motsvarande erfarenhet erfarenheter erfaren utbildning utbildningar kunskap kunskaper arbete arbetet arbeta arbetat söker god förmåga flera flerårig års minst gärna meriterande krävs krav exempelvis också behöver dokumenterad gedigen bakgrund aktuell tidigare ansvar åren både kompetens kompetenser tjänsten rollen uppdraget ansökan meriterande önskvärt eller likvärdig särskilt språket känner kunna förmågan".split(" "),
+);
+const short = new Set(["eu", "it", "ai", "hr", "seo", "crm", "esg"]);
+const normalized = (text: string) =>
+  text.normalize("NFKC").toLocaleLowerCase("sv-SE").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const contains = (text: string, phrase: string) =>
+  (" " + text + " ").includes(" " + phrase + " ");
+const negation = /\b(?:saknar|saknat|ingen|inget|inga|inte|ej|utan erfarenhet|no experience|not experienced)\b/iu;
+
+function fragments(cv: string) {
+  return cv
+    .replace(/^\[(?:Källa:[^\n]*|(?:Bild|Sida) \d+)\]\s*$/gmu, "")
+    .split(/\n+|(?<=[.!?;])\s+/u)
+    .map((text) => text.trim())
+    .filter((text) => text.length >= 4 && !negation.test(text))
+    .map((text) => ({ text, normalized: normalized(text) }));
+}
+
+export function atsKeywordReview(requirements: AdRequirement[], cv: string) {
+  const sources = fragments(cv);
+  const candidates = new Map<string, { term: string; kind: AdRequirement["kind"]; alternatives: string[] }>();
+  const add = (term: string, kind: AdRequirement["kind"], alternatives: string[] = []) => {
+    if (!candidates.has(term)) candidates.set(term, { term, kind, alternatives });
+  };
+  // Mandatory requirements take priority; prefer multiword concepts before individual tokens.
+  const sorted = [...requirements].sort((a, b) => Number(a.kind === "preferred") - Number(b.kind === "preferred"));
+  for (const requirement of sorted) {
+    const text = normalized(requirement.text);
+    let remaining = text;
+    for (const group of concepts) {
+      const match = [...group].sort((a, b) => b.length - a.length).find((term) => contains(text, term));
+      if (!match) continue;
+      add(match, requirement.kind, group.filter((term) => term !== match));
+      for (const term of group) {
+        remaining = (" " + remaining + " ").replaceAll(" " + term + " ", " ").trim();
+      }
+    }
+    for (const word of remaining.split(" ")) {
+      if ((word.length >= 5 || short.has(word)) && /^\p{L}+$/u.test(word) && !stop.has(word))
+        add(word, requirement.kind);
+    }
+  }
+  const hits: KeywordHit[] = [...candidates.values()].slice(0, 30).map<KeywordHit>(({ term, kind, alternatives }) => {
+    const exact = sources.find((s) => contains(s.normalized, term));
+    if (exact) return { term, kind, status: "exact", evidence: exact.text.slice(0, 600) };
+    for (const alternative of alternatives) {
+      const related = sources.find((s) => contains(s.normalized, alternative));
+      if (related) return { term, kind, status: "related", alternative, evidence: related.text.slice(0, 600) };
+    }
+    return { term, kind, status: "unseen" };
+  });
+  return {
+    hits,
+    exact: hits.filter((h) => h.status === "exact").length,
+    related: hits.filter((h) => h.status === "related").length,
+    unseen: hits.filter((h) => h.status === "unseen").length,
+    truncated: candidates.size > hits.length,
+  };
+}
+
+export function atsPdfSignals(text: string, emptyPages: number) {
+  const plain = text.replace(/^\[Sida \d+\]\s*$/gmu, "").trim();
+  return {
+    readable: /\p{L}{3}/u.test(plain),
+    emptyPages,
+    contact: /[\w.%+-]+@[\w.-]+\.[a-z]{2,}/iu.test(plain) || /(?:\+46|0)\s*\d(?:[\s-]*\d){7,11}/u.test(plain),
+    years: /\b(?:19|20)\d{2}\b/u.test(plain),
+    headings: /(?:^|\n)\s*(?:arbetslivserfarenhet|erfarenhet|yrkeserfarenhet|utbildning|kompetenser|experience|education|skills)\s*:?\s*(?:\n|$)/iu.test(plain),
+  };
+}

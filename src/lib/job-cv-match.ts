@@ -1,6 +1,7 @@
 import type { AppData, JobCvCheck, JobCvProfile } from "./types";
 import type { AdRequirement } from "./job-review";
 import { jobUrlKey } from "./job-ad-url";
+import { atsKeywordReview } from "./ats-review";
 
 export const CV_TEXT_LIMIT = 60000;
 export type RequirementComparison = AdRequirement & {
@@ -115,7 +116,7 @@ export function cvEvidenceSuggestions(requirement: string, cv: string) {
         ),
     ),
   ];
-  return fragments
+  const exact = fragments
     .filter(
       (line) =>
         !/(?:saknar|ingen erfarenhet|inte arbetat|inte (?:har|haft)|utan erfarenhet)/iu.test(
@@ -135,6 +136,11 @@ export function cvEvidenceSuggestions(requirement: string, cv: string) {
     .sort((a, b) => b.score - a.score)
     .slice(0, 3)
     .map((row) => row.evidence);
+  // Add related expressions with source excerpts as review suggestions only.
+  const related = atsKeywordReview([{ text: requirement, kind: "required" }], cv)
+    .hits.filter((hit) => hit.status === "related" && hit.evidence)
+    .map((hit) => hit.evidence!);
+  return [...new Set([...exact, ...related])].slice(0, 3);
 }
 
 export function compareJobRequirements(
@@ -197,3 +203,4 @@ export function saveJobCvCheck(
   validateJobCvProfile(cvProfile);
   return { ...data, jobSearch: { ...data.jobSearch, cvProfile } };
 }
+

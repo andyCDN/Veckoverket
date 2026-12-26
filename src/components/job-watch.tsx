@@ -441,6 +441,24 @@ export function JobWatch({
               : "Sista ansökningsdag saknas"}
           </p>
           <JobCardSummary text={j.text} summary={j.summary} />
+          {j.text && (
+            <JobRequirements
+              text={j.text}
+              jobKeys={watchJobUrls(j)}
+              profile={jobSearch?.cvProfile}
+              onCheck={(...args) => {
+                const issue = onCheck(...args);
+                if (!issue)
+                  setDecisionMessage(
+                    args[2] === "missing" && args[1].kind === "required"
+                      ? showShortlist ? "Bedömningen är sparad. Ditt manuella urval finns kvar." : "Bedömningen är sparad. Jobb med obligatoriska krav utan CV-stöd finns under Bortsorterade."
+                      : "Kravbedömningen är sparad.",
+                  );
+                return issue;
+              }}
+              onProfile={onProfile}
+            />
+          )}
           {decisionForJob(decisions, watchJobUrls(j))?.kind === "later" && <p className="job-review-reason">Tidigare uppskjuten · dags att bedöma igen.</p>}
           <details open={showShortlist ? undefined : detailsOpen} onToggle={event => { if (!showShortlist) setDetailsOpen(event.currentTarget.open); }}>
             <summary>Visa matchning och fler krav</summary>
@@ -470,24 +488,6 @@ export function JobWatch({
             </blockquote>
           ) : (
             review.kind === "incomplete" && j.summary && <p>{j.summary}</p>
-          )}
-          {j.text && (
-            <JobRequirements
-              text={j.text}
-              jobKeys={watchJobUrls(j)}
-              profile={jobSearch?.cvProfile}
-              onCheck={(...args) => {
-                const issue = onCheck(...args);
-                if (!issue)
-                  setDecisionMessage(
-                    args[2] === "missing" && args[1].kind === "required"
-                      ? showShortlist ? "Bedömningen är sparad. Ditt manuella urval finns kvar." : "Bedömningen är sparad. Jobb med obligatoriska krav utan CV-stöd finns under Bortsorterade."
-                      : "Kravbedömningen är sparad.",
-                  );
-                return issue;
-              }}
-              onProfile={onProfile}
-            />
           )}
           {review.concerns.map((concern) => (
             <p key={concern}>{concern}</p>
@@ -596,4 +596,5 @@ export function JobWatch({
     </section>
   );
 }
+
 

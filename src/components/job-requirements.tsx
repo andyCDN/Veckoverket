@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { atsKeywordReview } from "@/lib/ats-review";
+import { AtsKeywords } from "./ats-keywords";
 import type { AdRequirement } from "@/lib/job-review";
 import { advertisementRequirements } from "@/lib/job-review";
 import {
@@ -44,7 +46,7 @@ function RequirementRow({
     <li className={`job-requirement is-${item.verdict}`}>
       <p>{item.text}</p>
       <strong className="job-requirement-verdict">
-        {labels[item.verdict]}
+        {labels[item.verdict]}{item.verdict === "review" && (item.suggestions.length > 0 ? " · möjligt textstöd" : " · inget tydligt textstöd")}
       </strong>
       {item.verdict === "review" ? (
         <>
@@ -146,23 +148,25 @@ export function JobRequirements({
   onProfile: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const items = compareJobRequirements(
-    advertisementRequirements(text),
-    jobKeys,
-    profile,
-    expanded,
-  );
+  const requirements = useMemo(() => advertisementRequirements(text), [text]);
+  const keywords = useMemo(() => profile ? atsKeywordReview(requirements, profile.text) : null, [requirements, profile]);
+  const items = compareJobRequirements(requirements, jobKeys, profile, true);
+  const supported = items.filter((item) => item.verdict === "supported").length;
+  const possible = items.filter((item) => item.verdict === "review" && item.suggestions.length > 0).length;
+  const missing = items.filter((item) => item.verdict === "missing").length;
   return (
     <details
       className="job-cv-comparison"
       onToggle={(event) => setExpanded(event.currentTarget.open)}
     >
       <summary>
-        Jämför krav med ditt CV
+        Urvalskontroll · Jämför krav med ditt CV
+        {keywords?.hits.length ? ` · ${keywords.exact}/${keywords.hits.length} ordträffar` : ""}
         {profile && items.length
-          ? ` · ${items.filter((item) => item.verdict === "supported").length} av ${items.length} bekräftade`
+          ? ` · ${supported} bekräftade, ${possible} möjliga`
           : ""}
       </summary>
+      {profile && items.length > 0 && <p className="help">{supported} bekräftade krav · {possible} med möjligt textstöd · {items.length - supported - possible - missing} utan tydligt textstöd · {missing} där stöd saknas enligt din bedömning.</p>}
       {expanded &&
         (!profile ? (
           <div className="stack">
@@ -185,6 +189,8 @@ export function JobRequirements({
           </p>
         ) : (
           <div className="stack">
+            {keywords && <AtsKeywords result={keywords} />}
+            <h4>Krav och möjliga meritbelägg</h4>
             <p>
               Textutdrag föreslås automatiskt. Bekräfta stödet efter att du
               jämfört hela kravet med ditt CV. Krav utan bekräftelse är osäkra.
@@ -223,3 +229,4 @@ export function JobRequirements({
     </details>
   );
 }
+
